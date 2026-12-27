@@ -1,16 +1,35 @@
-![VI Keys](pictures/banner.png)
+<p align="center">
+  <a href="pictures/banner.png"><img src="pictures/small/banner.jpg" alt="VI Keys: GTA V keyboard and mouse controls for GTA VI" width="100%"></a>
+</p>
 
-# VI Keys
+<p align="center">
+  Your GTA V keys in GTA VI, with a menu in the game to change every key.
+</p>
 
-GTA V keyboard and mouse controls for GTA VI, with a menu in the game to change every key.
+<p align="center">
+  <b><a href="https://github.com/dreammidnight27/vi-keys/raw/main/download/vi-keys-1.0.0.zip">Download 1.0.0</a></b>
+  &nbsp;&middot;&nbsp; <a href="#install">How to install</a>
+  &nbsp;&middot;&nbsp; <a href="#the-keys">All the keys</a>
+  &nbsp;&middot;&nbsp; <a href="CHANGELOG.md">Changelog</a>
+</p>
 
-**[Download VI Keys 1.0.0](https://github.com/dreammidnight27/vi-keys/raw/main/download/vi-keys-1.0.0.zip)** and follow the [install steps](#install)
+## Pictures
 
-| | |
-|---|---|
-| ![On foot](pictures/1-on-foot.png) | ![Driving](pictures/2-driving.png) |
-| ![Phone and menus](pictures/3-phone-and-menus.png) | ![Mouse](pictures/4-mouse.png) |
-| ![Settings](pictures/5-settings.png) | ![Other mods](pictures/6-other-mods.png) |
+<p align="center">
+  <a href="pictures/1-on-foot.png"><img src="pictures/small/1-on-foot.jpg" alt="On foot: click a key to see what it does, then change it" width="100%"></a>
+</p>
+<p align="center">
+  <a href="pictures/2-driving.png"><img src="pictures/small/2-driving.jpg" alt="Driving: drive, shoot, duck from the cops or pull a wheelie" width="49%"></a>
+  <a href="pictures/3-phone-and-menus.png"><img src="pictures/small/3-phone-and-menus.jpg" alt="Phone and menus: move the map, scroll to zoom, click to pick" width="49%"></a>
+</p>
+<p align="center">
+  <a href="pictures/4-mouse.png"><img src="pictures/small/4-mouse.jpg" alt="Mouse: sensitivity, smoothing and more, with sliders" width="49%"></a>
+  <a href="pictures/5-settings.png"><img src="pictures/small/5-settings.jpg" alt="Settings: six themes, and any key or combo to open the menu" width="49%"></a>
+</p>
+<p align="center">
+  <a href="pictures/6-other-mods.png"><img src="pictures/small/6-other-mods.jpg" alt="Other mods: a dot means another mod uses that key too" width="100%"></a>
+</p>
+<p align="center"><sub>Click a picture to see it in 4K.</sub></p>
 
 ## Install
 
