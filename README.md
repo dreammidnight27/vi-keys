@@ -4,7 +4,7 @@
 
 GTA V keyboard and mouse controls for GTA VI, with a menu in the game to change every key.
 
-**[Download VI Keys 1.0.0](download/vi-keys-1.0.0.zip)**
+**[Download VI Keys 1.0.0](https://github.com/dreammidnight27/vi-keys/raw/main/download/vi-keys-1.0.0.zip)** and follow the [install steps](#install)
 
 | | |
 |---|---|
@@ -14,18 +14,61 @@ GTA V keyboard and mouse controls for GTA VI, with a menu in the game to change 
 
 ## Install
 
-1. Put everything from the zip's `mods` folder (`viper_asi.dll` and the `viper` folder) in your launcher's `mods` folder.
-2. Start the game, load story mode and press **Ctrl + K**.
+**Before you start:** close the game and your launcher.
 
-Keep the game's **Settings > Control Scheme** on **Default**. The mod presses the buttons of that scheme; on Classic or
-Left-Handed some keys would do the wrong thing.
+1. **[Download vi-keys-1.0.0.zip](https://github.com/dreammidnight27/vi-keys/raw/main/download/vi-keys-1.0.0.zip).** Use this link and not the green
+   **Code** button: that one downloads the source code.
+2. **Extract the zip.** Right-click it and choose **Extract All...**, then **Extract**. Don't copy files out of the zip
+   while it is still zipped, and don't put the zip itself in the `mods` folder: the game can't read it there.
+3. **Open the extracted folder**, then `vi-keys`, then `mods`. You should see two things: a file called `viper_asi.dll` and
+   a folder called `viper`. (Windows may hide the `.dll` part of the name.)
+4. **Find your launcher's `mods` folder.** If there isn't one, make a new folder and call it `mods`.
+   - VODKA: next to `vodka.exe`. Also turn on "Native mods" in VODKA.
+   - LARP launchers: in the LARP folder.
+5. **Copy both into it:** `viper_asi.dll` and the whole `viper` folder. Don't take the files out of the `viper` folder. If
+   Windows asks, choose to replace the files.
+6. **Check it.** Your launcher's `mods` folder should now have this in it. After the first start VIper adds more, like logs; that is
+   normal.
 
-That is all: the VIper loader the mod needs is included. For VODKA it is the `mods` folder next to `vodka.exe`, with
-"Native mods" on. For LARP launchers it is the `mods` folder in the LARP folder.
+   ```
+   mods
+   |-- viper_asi.dll
+   `-- viper
+       |-- core
+       |   `-- viper_core.dll
+       `-- mods
+           |-- vi_keys.dll
+           `-- vi_keys.toml
+   ```
 
-Already have VIper? Then only put `vi_keys.dll` and `vi_keys.toml` (from `mods\viper\mods`) in VIper's own mods folder.
+7. **Start the game and load story mode.** In the game's settings, use borderless or windowed, and leave
+   **Control Scheme** on **Default**: the mod presses the buttons of that scheme, so on Classic or Left-Handed some keys
+   would do the wrong thing.
+8. **Press Ctrl + K.** The menu opens, and you're done.
 
-Updating? Replace the files; your keys and settings stay.
+There is nothing else to download: the VIper loader that the mod needs is in the zip. The other files in it (this README,
+the licenses, `source.zip`) don't go in the game.
+
+### Ctrl + K does nothing?
+
+- Did you copy the zip, or the whole `vi-keys` folder? Only `viper_asi.dll` and the `viper` folder go in.
+- Is there a `mods` folder in your `mods` folder? Move `viper_asi.dll` and `viper` up, so it looks like the list in step 6.
+- Is it the `mods` folder of the launcher you start the game with? On VODKA, is "Native mods" on?
+- Are you in story mode, not still on the loading screen or in the main menu?
+- Is a file missing? Your antivirus may have taken it: see "If Windows warns about the files" below.
+- Still nothing? Look in `viper\viper.log` and `viper\logs`, in the folder where you put the mod.
+
+### Already have VIper?
+
+Copy only `vi_keys.dll` and `vi_keys.toml` (in the zip's `mods\viper\mods`) into VIper's own `mods` folder.
+
+### Update or remove
+
+- **Update:** close the game, then do the steps again and replace the files. Your keys and settings stay.
+- **Remove:** close the game, then delete `vi_keys.dll`, `vi_keys.toml` and the `vi-keys` folder from `viper\mods`. If you
+  don't use other VIper mods, you can delete `viper_asi.dll` and the whole `viper` folder instead.
+
+## Good to know
 
 Your launcher's own keyboard controls can stay on: VI Keys ignores what they press, so no key does two things. You don't
 need a controller, and any that are plugged in keep working.
