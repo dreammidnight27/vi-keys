@@ -1,0 +1,196 @@
+![VI Keys](pictures/banner.png)
+
+# VI Keys
+
+GTA V keyboard and mouse controls for GTA VI, with a menu in the game to change every key.
+
+**[Download VI Keys 1.0.0](download/vi-keys-1.0.0.zip)**
+
+| | |
+|---|---|
+| ![On foot](pictures/1-on-foot.png) | ![Driving](pictures/2-driving.png) |
+| ![Phone and menus](pictures/3-phone-and-menus.png) | ![Mouse](pictures/4-mouse.png) |
+| ![Settings](pictures/5-settings.png) | ![Other mods](pictures/6-other-mods.png) |
+
+## Install
+
+1. Put everything from the zip's `mods` folder (`viper_asi.dll` and the `viper` folder) in your launcher's `mods` folder.
+2. Start the game, load story mode and press **Ctrl + K**.
+
+Keep the game's **Settings > Control Scheme** on **Default**. The mod presses the buttons of that scheme; on Classic or
+Left-Handed some keys would do the wrong thing.
+
+That is all: the VIper loader the mod needs is included. For VODKA it is the `mods` folder next to `vodka.exe`, with
+"Native mods" on. For LARP launchers it is the `mods` folder in the LARP folder.
+
+Already have VIper? Then only put `vi_keys.dll` and `vi_keys.toml` (from `mods\viper\mods`) in VIper's own mods folder.
+
+Updating? Replace the files; your keys and settings stay.
+
+Your launcher's own keyboard controls can stay on: VI Keys ignores what they press, so no key does two things. You don't
+need a controller, and any that are plugged in keep working.
+
+To change the theme or the key that opens the menu, open the menu and click **Settings**. Both change at once and are
+saved. The menu can open with one key or a combination. If you forget it, delete the `[keys]` part of
+`viper\mods\vi-keys\settings.toml` to go back to Ctrl + K.
+
+Ctrl is also crouch, so on foot your character ducks when you press Ctrl + K. If that bothers you, pick a key like Insert.
+
+## With other mods
+
+VI Keys is made to run next to other mods:
+
+- **Other keyboard mods** (`viper_kbm` and mods made from it, VISE's `vise-mnk`) don't have to be turned off. VI Keys takes
+  over from them, so no key works twice. You get the keys of VI Keys; to use the other mod's keys, remove VI Keys.
+- **Trainers and other menus:** while the menu of a VIper mod or VISE's trainer is open, or VIper's own overlay, your keys go
+  there and your character stands still. When it closes, you have your keys back.
+- **ViceHook mods** (ViceMenu, and Kerosene or Lua mods that run on ViceHook): their menu gets the mouse and its own keys.
+  You keep the rest, so you can walk or drive while it is open.
+- **Hotkeys:** a dot on a key means that another mod uses it. Click the key to see which mod, and with Ctrl, Shift or Alt or
+  without. If VI Keys uses it too: a VIper mod gets the key and the game doesn't; with a VISE or ViceHook mod both work at
+  once. You can move ours to another key.
+
+The dots show the hotkeys of:
+
+- VIper mods
+- ViceHook and what its mods list there (ViceMenu, plugins, your launcher's own keys), and Lua mods in its `scripts` folder
+- VISE's menu, with its quick hotkeys and your own, and VISE's scripts and packages that aren't turned off
+
+They keep up while you play: a change shows after about ten seconds.
+
+What it can't know about: menus of mods made with something else than VIper, VISE or ViceHook, and hotkeys that a mod
+neither lists nor writes out in its script. If one of those uses the same key, both work at once; change one of the two.
+
+## The menu
+
+The hotkey (Ctrl + K) opens the menu in its own window, about three quarters of the screen, above every other window. The
+mouse moves into it and stays there. Only the hotkey or **Close** closes it (Alt+F4 works too), and you are back in the
+game. The hotkey also works while you sprint or crouch. Drag the empty top part to move the window. Alt+Tab still takes
+you to another program. The game keeps running meanwhile, so pause it first if you are in trouble.
+
+If the window doesn't show over the game, set the game to borderless or windowed: nothing can draw over a game in
+exclusive full screen.
+
+Click a key, or press it, to see everything it does. Then:
+
+- **Change** moves that action to another key: press the new key, or click it.
+- **Remove** takes the action off the key.
+- **Put something here** gives the key another action.
+- **Undo** and **Reset all keys** are at the bottom left. Esc goes back, but doesn't close the menu.
+- On **Mouse**, drag a slider, use + and -, or scroll over it.
+
+Arrow keys and Enter work too. On a controller, View + D-pad down opens the menu drawn in the game. Changes work right
+away and are saved to `viper\mods\vi-keys\settings.toml`. Delete that file to go back to the built-in keys.
+
+To have the menu drawn in the game instead of in a window, add this to the end of `vi_keys.toml`
+(`keyboard_screen = false` as well makes it a plain list):
+
+    [mod]
+    menu_window = false
+
+## Keystrokes
+
+**Settings > Show keystrokes** puts your keys in a corner of the game, for videos: W A S D, Shift, Ctrl, Space and both
+clicks. They light up when you press them and say what they do right now: left click is Punch with empty hands, Shoot with
+a gun and Pick on the phone, and W is Gas in a car. Any other game key you press shows up next to them for a moment. Pick the size and corner there too. It uses the menu's
+theme, clicks go through it, and it hides when you switch to another program.
+
+It is a window of its own over the game. In OBS, use **Display Capture**: Game Capture may not record it. The game needs
+to be borderless or windowed. Turn it off when you aren't recording if the game feels slower with it.
+
+The mod can't tell a car from a motorbike yet, so in a vehicle Ctrl and Shift only say Wheelie and Stoppie while you press
+them.
+
+## The keys
+
+Checked one by one against GTA VI's own control list. Where GTA VI has something GTA V doesn't, it got a free key.
+
+| On foot | | In vehicles | |
+|---|---|---|---|
+| W A S D | Move | W S A D | Gas, brake, steer |
+| Shift | Run | Space | Handbrake |
+| Space | Jump, block, dodge | F | Get out |
+| Ctrl | Crouch (hold: sit) | Left click | Shoot |
+| Q | Take cover, dive in water | Right click | Draw the gun or put it away |
+| E | Interact, pick up | Tab (hold) | Vehicle weapons |
+| F | Get in, grab, swap gun while aiming | E | Horn, nitrous, landing gear |
+| Left click | Shoot, punch | H | Headlights (bicycle: hop) |
+| Right click | Aim, lock on to someone | W and S together | Burnout |
+| R | Reload, punch | X (hold) | Duck (hide from the cops) |
+| Tab (hold) | Weapon wheel | G | Hit with the door, kick from a bike |
+| Scroll | Next or last gun, scope zoom | Q (hold) | Radio and car menu |
+| G | Set off explosives; other shoulder while aiming | , and . | Turn signals |
+| C | Look behind | C | Look behind |
+| | | R | Cinematic camera |
+| | | Ctrl / Shift on the gas | Wheelie / stoppie |
+| | | Numpad 8 5 4 6 | Aircraft nose down, up, roll |
+| | | Numpad 7 9 | Aircraft turn left, right |
+
+Everywhere: V camera, M map, Alt switch between Jason and Lucia, Caps Lock Focus, B (hold) partner menu, Z mission objective
+(hold: directions), middle click or Up phone, Esc pause. The arrow keys are the D-pad. On a bicycle, Space sprints. As a
+passenger, right click aims and left click shoots.
+
+- **Phone:** arrow keys or scroll to move, Enter or left click to pick. Backspace, right click or Esc goes back and puts it away.
+- **Menus:** arrow keys to move, Enter or Space to pick, Backspace to go back, Q and E for the tabs, Esc to close.
+- **Map:** W A S D moves it, scroll zooms, Enter sets where to go, R puts a marker.
+
+V, R (in vehicles) and Alt take about half a second: the game has no single button for them, so the mod holds one button
+and then presses another. What you press meanwhile comes right after. If one of them doesn't work for you, the game wants
+the first button held longer: add this to the end of `vi_keys.toml` (500 is the normal value, in milliseconds):
+
+    [mod]
+    hold_ms = 700
+
+## Check it in the game
+
+1. In story mode, press **Ctrl + K**: the menu opens in the middle, on top, and the pointer moves into it.
+2. Move the mouse: the pointer stays in the menu and the camera doesn't move.
+3. Click R: it says Reload. Press Q: it says Take cover.
+4. Put Jump on J, close the menu and press J. Then use Undo.
+5. Close with the Close button: your character doesn't shoot or punch.
+6. Restart the game: changed keys are still there.
+
+If something fails, the lines with `keys menu`, `keys window` and `kbm` in `viper\viper.log` say why. No menu at all:
+look in `viper\logs`. With more than one VIper mod, that log is `viper\mods\vi-keys.log` instead.
+
+Then play: take cover (Q), talk or open a door (E), change the camera (V), get in a car (F), headlights (H), radio (hold
+Q), duck (hold X), switch character (Alt).
+
+### A key does the wrong thing?
+
+The mod writes down what the game makes of every key, the first time you use it on foot, with a gun, driving, as a
+passenger, on the phone and in menus. There is nothing to turn on. Press each key once, close the game, and look in
+`viper\viper.log` (with other VIper mods: `viper\mods\vi-keys.log`) for the `key check` lines, or send that file:
+
+    key check      on foot, Space: A -> JUMP
+    key check      driving, H: B -> nothing in the game reacted
+
+The first is right: Space pressed A and the game jumped. The second is worth reporting. `not used here` means the key has
+no job there, like W as a passenger.
+
+Good to know: pressing Shift five times quickly makes Windows ask about Sticky Keys. Turn that shortcut off in Windows
+Settings, Accessibility, Keyboard. The numpad works with Num Lock on or off.
+
+## If Windows warns about the files
+
+The mod is not signed (that needs a paid certificate), so Windows can't tell who made it, and nobody can promise it never
+warns. The files have no installer and no `.exe`, aren't packed or hidden, and the source is included. `SHA256SUMS.txt`
+lists what each file must be: in PowerShell, `Get-FileHash <file>` shows the same number if it is the original. If
+Defender calls it a threat, don't turn Defender off; send the file to
+https://www.microsoft.com/wdsi/filesubmission as a wrong detection. Smart App Control on Windows 11 can block unsigned
+files without asking.
+
+## Credits and license
+
+`viper_asi.dll` and `viper_core.dll` are the unchanged VIper Framework 0.3.12 by viper-community (GPL-3.0-or-later).
+Source: https://github.com/viper-community/viper/tree/4e6f1473ef2384a24f3f5149c839bb2c933d2428, and in
+[download/viper-0.3.12-source.zip](download/viper-0.3.12-source.zip)
+
+Changed in December 2026 from [Keyboard and Mouse Settings](https://github.com/viper-mods/mod-controls) 0.1.3 by
+viper-mods (@Draythianna), itself a fork of VIper's `kbm` mod. What changed: GTA V keys built in, the in-game menu
+(`src/menu_ui.rs`, `src/board.rs`, `screen/`), live key and mouse changes, and a new name so store updates don't replace it.
+
+The menu uses the Barlow Semi Condensed font (SIL Open Font License, `OFL.txt`).
+
+GPL-3.0-or-later, see `LICENSE`. The source is in this repository. Build it with
+`rustup target add x86_64-pc-windows-msvc` and `cargo build --release --locked`.

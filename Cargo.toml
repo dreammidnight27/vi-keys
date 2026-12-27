@@ -1,0 +1,29 @@
+[package]
+name = "vi-keys"
+description = "GTA V keyboard and mouse controls for GTA VI, with an in-game menu to change every key."
+version = "1.0.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+publish = false
+
+# A mod is its own workspace: it is always built for x86_64-pc-windows-msvc (see .cargo/config.toml).
+[workspace]
+
+[lib]
+name = "vi_keys"
+crate-type = ["cdylib"]
+
+[dependencies]
+viper = { git = "https://github.com/viper-community/viper", rev = "4e6f1473ef2384a24f3f5149c839bb2c933d2428" }
+viper-rt = { git = "https://github.com/viper-community/viper", rev = "4e6f1473ef2384a24f3f5149c839bb2c933d2428" }
+
+[profile.dev]
+panic = "abort"
+
+[profile.release]
+panic = "abort"
+opt-level = "s"
+lto = true
+codegen-units = 1
+debug = false
+strip = true

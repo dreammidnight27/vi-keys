@@ -1,0 +1,85 @@
+# ============================================================
+#  GTA V KEYBOARD LAYOUT FOR GTA VI   v1.1
+#  Needs: "Keyboard and Mouse Settings" by viper-mods (made for v0.1.3)
+#  Goes in: your game's mods folder, named viper_kbm.toml
+#
+#  Change a key: edit the text in quotes, save, restart the game.
+#  Key names: "A" to "Z", "Space", "Ctrl", "LAlt", "CapsLock", "Up",
+#             "MMB" (middle click), "Mouse4", "Mouse5", "Num0", "F1", "None"
+# ============================================================
+[mod]
+enabled = true
+layout = "default"
+
+# ---- MOVING ------------------------------------------------
+bind_move_forward = "W"
+bind_move_back = "S"
+bind_move_left = "A"
+bind_move_right = "D"
+bind_sprint = "Shift"
+bind_jump = "Space"
+bind_crouch = "Ctrl"
+bind_cover = "Q"
+bind_dive = "None"
+bind_enter_vehicle = "F"
+bind_interact = "E"
+
+# ---- FIGHTING ----------------------------------------------
+bind_shoot = "LMB"               # punches when you have no gun out
+bind_aim = "RMB"
+bind_reload = "R"
+bind_melee_attack = "R"          # same key on purpose: reloads with a gun, hits without one
+bind_melee_block = "Space"
+bind_weapon_wheel = "Tab"
+bind_switch_shoulder = "G"       # only while aiming. Not a GTA V key
+bind_special = "CapsLock"
+bind_sniper_zoom_in = "WheelUp"  # also next weapon
+bind_sniper_zoom_out = "WheelDown"  # also previous weapon
+weapon_wheel_scroll = false      # false: scroll switches weapons. true: scroll opens the wheel
+
+# ---- DRIVING -----------------------------------------------
+bind_veh_accel = "W"
+bind_veh_brake = "S"
+bind_veh_steer_left = "A"
+bind_veh_steer_right = "D"
+bind_veh_handbrake = "Space"
+bind_veh_shoot = "LMB"
+bind_veh_aim = "RMB"
+bind_veh_weapon_cycle = "Tab"
+bind_veh_horn = "E"
+bind_veh_headlights = "H"
+bind_veh_look_behind = "C"
+bind_veh_radio_next = "Q"
+bind_veh_radio_prev = "None"
+bind_veh_cinematic = "R"
+bind_veh_melee = "G"
+bind_veh_indicator_left = "Comma"
+bind_veh_indicator_right = "Period"
+
+# ---- CAMERA, PHONE, MENUS ----------------------------------
+bind_look_behind = "C"
+bind_camera_switch = "V"
+bind_map = "M"
+bind_pause = "Esc"
+bind_character_wheel = "LAlt"
+bind_phone_open = "MMB"          # Arrow Up opens it too
+bind_phone_up = "Up"
+bind_phone_down = "Down"
+bind_phone_left = "Left"
+bind_phone_right = "Right"
+bind_phone_accept = "Enter"
+bind_phone_back = "Backspace"    # right click closes it too
+
+# ---- MOUSE FEEL (the mod's own defaults, tweak to taste) ---
+mouse_sensitivity = 1.0          # overall speed
+mouse_y_gain = 1.8               # up and down. Lower it if looking up feels too fast
+mouse_accel = 3.0                # 0 = no acceleration on foot
+mouse_aim_accel = 8.0            # 0 = no acceleration while aiming
+mouse_smoothing = 0.03           # 0 = off
+mouse_invert_y = false
+bind_veh_duck = "X"
+bind_veh_yaw_left = "Numpad7"
+bind_veh_yaw_right = "Numpad9"
+bind_detonate = "G"
+bind_partner_menu = "B"
+bind_objective = "Z"
