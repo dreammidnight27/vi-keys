@@ -257,6 +257,8 @@ pub enum Place {
     Foot,
     Driver,
     Passenger,
+    /// At the controls of an aircraft.
+    Pilot,
 }
 
 /// Where a key was pressed: the place and, in the low four bits, what else decides its job.
@@ -279,6 +281,7 @@ impl Home {
             2 => Place::Foot,
             3 => Place::Driver,
             4 => Place::Passenger,
+            5 => Place::Pilot,
             _ => Place::Elsewhere,
         }
     }

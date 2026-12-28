@@ -33,7 +33,7 @@ pub const STICK: u32 = 1 << 16;
 /// One of the game's own actions, without a button.
 pub const ACTION: u32 = 1 << 17;
 
-const SITUATIONS: [&str; 6] = ["menu", "on foot", "on foot with a gun", "driving", "passenger", "phone"];
+const SITUATIONS: [&str; 7] = ["menu", "on foot", "on foot with a gun", "driving", "passenger", "phone", "flying"];
 /// Scrolling, among the virtual keys (these two aren't any).
 pub const SCROLL_UP: u8 = 0x00;
 pub const SCROLL_DOWN: u8 = 0xFF;
@@ -41,7 +41,7 @@ pub const SCROLL_DOWN: u8 = 0xFF;
 /// The input tick's side.
 pub struct Watch {
     /// Keys already done in each of [`SITUATIONS`].
-    tried: [KeySet; 6],
+    tried: [KeySet; SITUATIONS.len()],
     last: KeySet,
     /// The key being watched and where.
     now: Option<(usize, u8)>,
@@ -56,7 +56,7 @@ pub struct Watch {
 impl Watch {
     pub const fn new() -> Self {
         Self {
-            tried: [[0; 4]; 6],
+            tried: [[0; 4]; SITUATIONS.len()],
             last: [0; 4],
             now: None,
             base: 0,
@@ -156,7 +156,7 @@ impl Listener {
             let _ = write!(
                 line,
                 "{}, {}:",
-                SITUATIONS[(key >> 8 & 0xFF) as usize % 6],
+                SITUATIONS[(key >> 8 & 0xFF) as usize % SITUATIONS.len()],
                 label(key as u8).unwrap_or("?")
             );
             let sent = SENT.load(Ordering::Relaxed);

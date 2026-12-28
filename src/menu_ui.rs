@@ -10,6 +10,7 @@ use viper::menu::{Event, Input, Menu, MenuHandler, Page, Row};
 use viper::Game;
 
 use crate::board::{theme_spec, Board, Keys, Mode, Then, THEMES};
+use crate::fly::{Flight, SPEEDS, SWITCHES};
 use crate::kbm::{self, Bind, KeyBindings, Layout, MouseConfig};
 use crate::strokes::Strokes;
 use crate::window::SHARED;
@@ -18,6 +19,8 @@ pub const FOOT: u8 = 1;
 pub const CAR: u8 = 2;
 pub const PHONE: u8 = 4;
 pub const MENUS: u8 = 8;
+/// At the controls of an aircraft. `CAR` is any other vehicle.
+pub const FLY: u8 = 16;
 
 pub struct Action {
     pub key: &'static str,
@@ -52,6 +55,7 @@ const P_CLASHES: u32 = 7;
 const P_ACTION: u32 = 8;
 const P_PRESS: u32 = 9;
 const P_RESET: u32 = 10;
+pub const P_FLY: u32 = 11;
 /// The keyboard screen, and the page over it while a key is being changed.
 const P_BOARD: u32 = 20;
 const P_BOARD_SUB: u32 = 21;
@@ -66,7 +70,7 @@ actions! {
     crouch, "Crouch", FOOT, P_FOOT;
     cover, "Take cover", FOOT, P_FOOT;
     dive, "Dive in water", FOOT, P_FOOT;
-    enter_vehicle, "Get in or out", FOOT | CAR, P_FOOT;
+    enter_vehicle, "Get in or out", FOOT | CAR | FLY, P_FOOT;
     interact, "Interact", FOOT, P_FOOT;
     shoot, "Shoot, punch", FOOT, P_FOOT;
     aim, "Aim", FOOT, P_FOOT;
@@ -78,45 +82,49 @@ actions! {
     sniper_zoom_in, "Next gun, zoom in", FOOT, P_FOOT;
     sniper_zoom_out, "Last gun, zoom out", FOOT, P_FOOT;
     special, "Focus", FOOT | CAR, P_FOOT;
-    look_behind, "Look behind", FOOT | CAR, P_FOOT;
+    look_behind, "Look behind", FOOT | CAR | FLY, P_FOOT;
     detonate, "Set off explosives", FOOT, P_FOOT;
     veh_accel, "Accelerate", CAR, P_CAR;
     veh_brake, "Brake, reverse", CAR, P_CAR;
     veh_steer_left, "Steer left", CAR, P_CAR;
     veh_steer_right, "Steer right", CAR, P_CAR;
     veh_handbrake, "Handbrake", CAR, P_CAR;
-    veh_shoot, "Shoot from the car", CAR, P_CAR;
-    veh_aim, "Draw gun in car", CAR, P_CAR;
-    veh_weapon_cycle, "Vehicle weapons", CAR, P_CAR;
+    veh_shoot, "Shoot in vehicles", CAR | FLY, P_CAR;
+    veh_aim, "Draw gun in vehicle", CAR | FLY, P_CAR;
+    veh_weapon_cycle, "Vehicle weapons", CAR | FLY, P_CAR;
     veh_horn, "Horn", CAR, P_CAR;
     veh_headlights, "Headlights", CAR, P_CAR;
-    veh_radio_next, "Radio, car menu", CAR, P_CAR;
-    veh_radio_prev, "Radio, second key", CAR, P_CAR;
-    veh_look_behind, "Look behind in car", CAR, P_CAR;
-    veh_cinematic, "Cinematic camera", CAR, P_CAR;
+    veh_radio_next, "Radio, vehicle menu", CAR | FLY, P_CAR;
+    veh_radio_prev, "Radio, second key", CAR | FLY, P_CAR;
+    veh_look_behind, "Vehicle look behind", CAR | FLY, P_CAR;
+    veh_cinematic, "Cinematic camera", CAR | FLY, P_CAR;
     veh_melee, "Door hit, bike kick", CAR, P_CAR;
     veh_indicator_left, "Left turn signal", CAR, P_CAR;
     veh_indicator_right, "Right turn signal", CAR, P_CAR;
     veh_lean_forward, "Stoppie", CAR, P_CAR;
     veh_lean_back, "Wheelie", CAR, P_CAR;
-    veh_nose_down, "Aircraft nose down", CAR, P_CAR;
-    veh_nose_up, "Aircraft nose up", CAR, P_CAR;
-    veh_roll_left, "Aircraft roll left", CAR, P_CAR;
-    veh_roll_right, "Aircraft roll right", CAR, P_CAR;
-    veh_yaw_left, "Aircraft turn left", CAR, P_CAR;
-    veh_yaw_right, "Aircraft turn right", CAR, P_CAR;
     veh_duck, "Duck", CAR, P_CAR;
-    camera_switch, "Change camera", FOOT | CAR, P_PHONE;
-    map, "Map", FOOT | CAR | MENUS, P_PHONE;
-    pause, "Pause menu", FOOT | CAR | MENUS, P_PHONE;
-    character_wheel, "Switch character", FOOT | CAR, P_PHONE;
-    partner_menu, "Partner menu", FOOT | CAR, P_PHONE;
-    objective, "Mission objective", FOOT | CAR, P_PHONE;
-    phone_open, "Open phone", FOOT | CAR, P_PHONE;
-    phone_up, "Phone up", FOOT | CAR | PHONE | MENUS, P_PHONE;
-    phone_down, "Phone down", FOOT | CAR | PHONE | MENUS, P_PHONE;
-    phone_left, "Phone left", FOOT | CAR | PHONE | MENUS, P_PHONE;
-    phone_right, "Phone right", FOOT | CAR | PHONE | MENUS, P_PHONE;
+    fly_up, "Throttle up", FLY, P_FLY;
+    fly_down, "Throttle down", FLY, P_FLY;
+    fly_left, "Turn left", FLY, P_FLY;
+    fly_right, "Turn right", FLY, P_FLY;
+    fly_nose_down, "Nose down", FLY, P_FLY;
+    fly_nose_up, "Nose up", FLY, P_FLY;
+    fly_roll_left, "Roll left", FLY, P_FLY;
+    fly_roll_right, "Roll right", FLY, P_FLY;
+    fly_gear, "Landing gear", FLY, P_FLY;
+    fly_mouse, "Mouse flying, hold", FLY, P_FLY;
+    camera_switch, "Change camera", FOOT | CAR | FLY, P_PHONE;
+    map, "Map", FOOT | CAR | FLY | MENUS, P_PHONE;
+    pause, "Pause menu", FOOT | CAR | FLY | MENUS, P_PHONE;
+    character_wheel, "Switch character", FOOT | CAR | FLY, P_PHONE;
+    partner_menu, "Partner menu", FOOT | CAR | FLY, P_PHONE;
+    objective, "Mission objective", FOOT | CAR | FLY, P_PHONE;
+    phone_open, "Open phone", FOOT | CAR | FLY, P_PHONE;
+    phone_up, "Phone up", FOOT | CAR | FLY | PHONE | MENUS, P_PHONE;
+    phone_down, "Phone down", FOOT | CAR | FLY | PHONE | MENUS, P_PHONE;
+    phone_left, "Phone left", FOOT | CAR | FLY | PHONE | MENUS, P_PHONE;
+    phone_right, "Phone right", FOOT | CAR | FLY | PHONE | MENUS, P_PHONE;
     phone_accept, "Phone pick", PHONE, P_PHONE;
     phone_back, "Phone back", PHONE, P_PHONE;
     menu_select, "Pick", MENUS, P_MENUS;
@@ -140,10 +148,6 @@ const FINE_TOGETHER: &[(&str, &str)] = &[
     ("bind_camera_switch", "bind_map"),
     ("bind_veh_radio_next", "bind_veh_radio_prev"),
     ("bind_sprint", "bind_veh_lean_forward"),
-    ("bind_veh_lean_forward", "bind_veh_nose_down"),
-    ("bind_veh_lean_back", "bind_veh_nose_up"),
-    ("bind_veh_steer_left", "bind_veh_roll_left"),
-    ("bind_veh_steer_right", "bind_veh_roll_right"),
 ];
 
 /// The keys GTA V uses on PC, on top of the mod's default layout.
@@ -160,8 +164,6 @@ pub fn gta_v() -> KeyBindings {
         veh_cinematic: Bind::R,
         veh_melee: Bind::G,
         veh_duck: Bind::X,
-        veh_yaw_left: Bind::Numpad7,
-        veh_yaw_right: Bind::Numpad9,
         detonate: Bind::G,
         partner_menu: Bind::B,
         objective: Bind::Z,
@@ -442,6 +444,7 @@ pub const MENU_MOVING: &str = "menu_while_moving";
 pub struct Model {
     pub binds: KeyBindings,
     pub mouse: MouseConfig,
+    pub flight: Flight,
     pub status: Status,
     pub theme: usize,
     pub strokes: Strokes,
@@ -459,7 +462,7 @@ impl Model {
     pub fn take(&mut self, from: &Model) {
         (self.binds, self.mouse, self.theme) = (from.binds, from.mouse, from.theme);
         (self.menu_key, self.picked_key) = (from.menu_key, from.picked_key);
-        self.strokes = from.strokes;
+        (self.strokes, self.flight) = (from.strokes, from.flight);
     }
 
     /// The presses that open the menu, so also close it.
@@ -496,6 +499,7 @@ impl Model {
         Keys {
             binds: &mut self.binds,
             mouse: &mut self.mouse,
+            flight: &mut self.flight,
             status: self.status,
             save_failed: self.save_failed,
             theme: &mut self.theme,
@@ -580,6 +584,7 @@ pub struct KeysMenu {
     settle: Option<u8>,
     binds: KeyBindings,
     mouse: MouseConfig,
+    flight: Flight,
     status: Status,
     press: Press,
     /// The action whose page is open.
@@ -614,6 +619,7 @@ impl KeysMenu {
             settle: None,
             binds: m.binds,
             mouse: m.mouse,
+            flight: m.flight,
             status: m.status,
             press: Press::Idle,
             action: 0,
@@ -655,6 +661,7 @@ impl KeysMenu {
                 let mut rows = Vec::from([
                     Row::submenu("On foot"),
                     Row::submenu("Driving"),
+                    Row::submenu("Flying"),
                     Row::submenu("Camera, phone, map"),
                     Row::submenu("Game menus"),
                     Row::submenu("Mouse"),
@@ -717,7 +724,18 @@ impl KeysMenu {
             ]),
             P_PRESS => Vec::from([Row::action(self.note.clone()).description("Esc cancels. Mouse buttons and scroll work too.")]),
             P_RESET => Vec::from([Row::action("No, keep my keys"), Row::action("Yes, reset every key")]),
-            group => Self::group(group).map(|i| self.action_row(i)).collect(),
+            group => {
+                let mut rows: Vec<Row> = Self::group(group).map(|i| self.action_row(i)).collect();
+                if group == P_FLY {
+                    rows.extend(
+                        SWITCHES
+                            .iter()
+                            .map(|s| Row::toggle(s.name, s.is_on(self.flight)).description(s.help)),
+                    );
+                    rows.push(Row::action("Mouse speed").detail(self.flight.speed_name()));
+                }
+                rows
+            }
         }
     }
 
@@ -726,6 +744,7 @@ impl KeysMenu {
             P_MAIN => "VI Keys",
             P_FOOT => "On foot",
             P_CAR => "Driving",
+            P_FLY => "Flying",
             P_PHONE => "Camera, phone, map",
             P_MENUS => "Game menus",
             P_MOUSE => "Mouse",
@@ -749,6 +768,12 @@ impl KeysMenu {
         out
     }
 
+    fn flight_changes(&self) -> Vec<Change> {
+        let mut out: Vec<Change> = SWITCHES.iter().map(|s| (s.key, s.is_on(self.flight).to_string())).collect();
+        out.push(("fly_mouse_speed", self.flight.speed_name().to_string()));
+        out
+    }
+
     /// Handles a choice. Returns what to save.
     fn choose(&mut self, menu: &mut Menu, event: Event) -> Vec<Change> {
         let (page, row, on) = match event {
@@ -762,7 +787,7 @@ impl KeysMenu {
         }
         match page {
             P_MAIN => {
-                const NEXT: [u32; 7] = [P_FOOT, P_CAR, P_PHONE, P_MENUS, P_MOUSE, P_CLASHES, P_RESET];
+                const NEXT: [u32; 8] = [P_FOOT, P_CAR, P_FLY, P_PHONE, P_MENUS, P_MOUSE, P_CLASHES, P_RESET];
                 if let Some(&id) = NEXT.get(row) {
                     menu.push(self.page(id));
                 }
@@ -815,10 +840,17 @@ impl KeysMenu {
                 self.dirty = true;
                 return self.mouse_changes();
             }
-            P_FOOT | P_CAR | P_PHONE | P_MENUS => {
+            P_FOOT | P_CAR | P_FLY | P_PHONE | P_MENUS => {
                 if let Some(i) = Self::group(page).nth(row) {
                     self.action = i;
                     menu.push(self.page(P_ACTION));
+                } else if page == P_FLY {
+                    match SWITCHES.get(row - Self::group(page).count()) {
+                        Some(s) => *(s.of)(&mut self.flight) = on,
+                        None => self.flight.speed = (self.flight.speed + 1) % SPEEDS.len(),
+                    }
+                    self.dirty = true;
+                    return self.flight_changes();
                 }
             }
             _ => {}
@@ -902,6 +934,7 @@ impl KeysMenu {
         self.dirty = true;
         kbm::set_active_bindings(self.binds);
         kbm::apply_mouse(&self.mouse);
+        kbm::apply_flight(&self.flight);
         let s = g.settings();
         let mut ok = changes.iter().all(|(k, v)| s.set(k, v).is_ok()) && s.save().is_ok();
         // The framework's settings write only `[mod]`, but it reads `[keys]` from the same file.
@@ -923,7 +956,7 @@ impl KeysMenu {
                 if self.screen_open {
                     (m.binds, m.mouse, m.theme) = (self.binds, self.mouse, self.theme);
                     (m.menu_key, m.picked_key) = (self.menu_key, self.picked_key);
-                    m.strokes = self.strokes;
+                    (m.strokes, m.flight) = (self.strokes, self.flight);
                     crate::window::set_strokes(m.strokes.on);
                 }
             }
@@ -1027,6 +1060,7 @@ impl KeysMenu {
         let mut keys = Keys {
             binds: &mut self.binds,
             mouse: &mut self.mouse,
+            flight: &mut self.flight,
             status,
             save_failed,
             theme: &mut self.theme,
@@ -1190,6 +1224,7 @@ impl KeysMenu {
         let keys = Keys {
             binds: &mut self.binds,
             mouse: &mut self.mouse,
+            flight: &mut self.flight,
             status: self.status,
             save_failed: self.save_failed,
             theme: &mut self.theme,
@@ -1256,6 +1291,7 @@ impl KeysMenu {
     /// Every key and mouse setting, after a change on the screen.
     fn all_changes(&self) -> Vec<Change> {
         let mut out = self.mouse_changes();
+        out.extend(self.flight_changes());
         out.push(("theme", THEMES[self.theme].name.to_string()));
         out.push(("keystrokes", if self.strokes.on { "on" } else { "off" }.to_string()));
         out.push(("keystrokes_size", self.strokes.size_name().to_string()));
@@ -1274,7 +1310,7 @@ impl MenuHandler for KeysMenu {
         if let Some(m) = SHARED.with(|s| s.clone()) {
             (self.binds, self.mouse, self.theme, self.menu_key) = (m.binds, m.mouse, m.theme, m.menu_key);
             (self.picked_key, self.save_failed) = (m.picked_key, m.save_failed);
-            self.strokes = m.strokes;
+            (self.strokes, self.flight) = (m.strokes, m.flight);
         }
         self.screen_open = true;
         self.press = Press::Idle;
@@ -1356,6 +1392,7 @@ mod tests {
             Model {
                 binds: gta_v(),
                 mouse: gta_v_mouse(),
+                flight: Flight::default(),
                 status: Status::Working,
                 theme: 0,
                 strokes: Strokes::OFF,
@@ -1450,7 +1487,7 @@ mod tests {
         assert_eq!((k.binds.jump, m.page().unwrap().id), (Bind::Space, P_ACTION));
         let (mut k, mut m) = start();
         k.binds.pause = Bind::P;
-        listen(&mut k, &mut m, 2, "Pause menu");
+        listen(&mut k, &mut m, 3, "Pause menu");
         assert_eq!(k.step(&mut m, Some(Bind::Esc), 0), [("bind_pause", "Esc".to_string())]);
     }
 
@@ -1474,8 +1511,8 @@ mod tests {
         k.assign(ACTIONS.iter().position(|a| a.name == "Crouch").unwrap(), Bind::Tab);
         assert_eq!(clashes(&k.binds).len(), 1);
         k.step(&mut m, None, 0);
-        assert_eq!(m.page().unwrap().rows[5].detail, "1");
-        m.page_mut().unwrap().select(6);
+        assert_eq!(m.page().unwrap().rows[6].detail, "1");
+        m.page_mut().unwrap().select(7);
         input(&mut k, &mut m, Input::Select);
         assert!(input(&mut k, &mut m, Input::Select).is_empty(), "the first choice is no");
         assert_ne!(k.binds, gta_v());
@@ -1486,9 +1523,39 @@ mod tests {
     }
 
     #[test]
+    fn flying_page() {
+        let (mut k, mut m) = start();
+        listen(&mut k, &mut m, 2, "Landing gear");
+        assert_eq!(k.step(&mut m, Some(Bind::J), 0), [("bind_fly_gear", "J".to_string())]);
+        let (mut k, mut m) = start();
+        m.page_mut().unwrap().select(2);
+        input(&mut k, &mut m, Input::Select);
+        let first = KeysMenu::group(P_FLY).count();
+        for (i, s) in SWITCHES.iter().enumerate() {
+            assert_eq!(m.page().unwrap().rows[first + i].label, s.name);
+            m.page_mut().unwrap().select(first + i);
+            let on = !s.is_on(k.flight);
+            assert!(
+                input(&mut k, &mut m, Input::Select).contains(&(s.key, on.to_string())),
+                "{}",
+                s.name
+            );
+            assert_eq!(s.is_on(k.flight), on);
+        }
+        m.page_mut().unwrap().select(first + SWITCHES.len());
+        assert!(input(&mut k, &mut m, Input::Select).contains(&("fly_mouse_speed", "Fast".to_string())));
+        k.step(&mut m, None, 0);
+        assert_eq!(m.page().unwrap().rows[first + SWITCHES.len()].detail, "Fast");
+        let all = k.all_changes();
+        for s in &SWITCHES {
+            assert!(all.contains(&(s.key, s.is_on(k.flight).to_string())));
+        }
+    }
+
+    #[test]
     fn mouse_page() {
         let (mut k, mut m) = start();
-        m.page_mut().unwrap().select(4);
+        m.page_mut().unwrap().select(5);
         input(&mut k, &mut m, Input::Select);
         let c = input(&mut k, &mut m, Input::Select);
         assert!(c.contains(&("mouse_sensitivity", "1.25".to_string())), "{c:?}");
@@ -1511,7 +1578,7 @@ mod tests {
         for &b in PRESSABLE.iter().chain(&[Bind::None, Bind::WheelUp, Bind::WheelDown]) {
             assert_eq!(Bind::parse(save_name(b)), Some(b));
         }
-        assert_eq!(ACTIONS.len(), 70);
+        assert_eq!(ACTIONS.len(), 74);
         for a in ACTIONS {
             let mut b = gta_v();
             b.apply_settings(|k| (k == a.key).then_some("F9"));
@@ -1521,7 +1588,7 @@ mod tests {
         }
     }
 
-    /// The built-in keys are the ones in the v1.1 settings file.
+    /// The built-in keys are the ones in the v1.1 settings file, which has the old names of those for flying.
     #[test]
     fn same_keys_as_the_settings_file() {
         let text = std::fs::read_to_string("tests/data/gta_v_keys.toml").unwrap();
@@ -1542,7 +1609,7 @@ mod tests {
         let mut k = start().0;
         k.status = Status::Failed;
         k.save_failed = true;
-        for id in 1..=10 {
+        for id in 1..=11 {
             let p = k.page(id);
             assert!(!p.rows.is_empty() || id == P_PRESS);
             for r in &p.rows {
@@ -1770,6 +1837,7 @@ mod tests {
             let model = Model {
                 binds: gta_v(),
                 mouse: gta_v_mouse(),
+                flight: Flight::default(),
                 status: Status::Working,
                 theme: 0,
                 strokes: Strokes::OFF,
@@ -1922,12 +1990,12 @@ mod tests {
         input(&mut k, &mut m, Input::Select);
         shot(&m);
         let (mut k, mut m) = start();
-        m.page_mut().unwrap().select(4);
+        m.page_mut().unwrap().select(5);
         input(&mut k, &mut m, Input::Select);
         shot(&m);
         let (mut k, mut m) = start();
         k.binds.crouch = Bind::Tab;
-        m.page_mut().unwrap().select(5);
+        m.page_mut().unwrap().select(6);
         input(&mut k, &mut m, Input::Select);
         shot(&m);
         std::fs::write(file, out).unwrap();

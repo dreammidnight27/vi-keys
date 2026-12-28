@@ -21,6 +21,30 @@ use alloc::string::String;
 use crate::kbm::{bind_contradicts, bind_for_pad, Bind, KeyBindings, Layout, PadSource, PlayContext, PromptState};
 use crate::keycap_art::KeycapId;
 
+/// The key for a controller's button while the player is in a vehicle.
+fn in_vehicle(b: &KeyBindings, ctx: PlayContext, src: PadSource) -> Option<&'static str> {
+    let flies = ctx.flies();
+    let key = match src {
+        PadSource::A => b.veh_handbrake,
+        PadSource::B if flies => b.fly_right,
+        PadSource::B => b.veh_headlights,
+        PadSource::X if flies => b.fly_left,
+        PadSource::X => b.veh_melee,
+        PadSource::LB => b.veh_aim,
+        PadSource::RB => b.veh_shoot,
+        PadSource::LS if flies => b.fly_gear,
+        PadSource::LS => b.veh_horn,
+        PadSource::RS => b.veh_look_behind,
+        PadSource::LEFT => b.veh_radio_next,
+        PadSource::LeftTrigger if flies => b.fly_down,
+        PadSource::LeftTrigger => b.veh_brake,
+        PadSource::RightTrigger if flies => b.fly_up,
+        PadSource::RightTrigger => b.veh_accel,
+        PadSource::Button(_) => return None,
+    };
+    key.label()
+}
+
 /// Maps a native GTA VI Xbox `Main_Button_%d` icon ID (from `sub_141B4E7C0` / `PARSE_GLYPH`)
 /// to the active stylized Keyboard & Mouse [`KeycapId`] for the current bindings, play context,
 /// and live HUD prompt state.
@@ -47,7 +71,7 @@ pub fn keycap_for_xbox_button(icon_id: u32, b: &KeyBindings, ctx: PlayContext, p
         5 => match ctx {
             PlayContext::Menu => b.phone_left.label().or(Some("Left")),
             PlayContext::OnFoot { .. } => b.phone_left.label(),
-            PlayContext::Vehicle { .. } => b.veh_radio_next.label(),
+            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, PadSource::LEFT),
         },
         6 => match ctx {
             PlayContext::Menu => b.phone_right.label().or(Some("Right")),
@@ -63,7 +87,9 @@ pub fn keycap_for_xbox_button(icon_id: u32, b: &KeyBindings, ctx: PlayContext, p
         10 | 11 => Some("Arrows"),
         // Left Stick (0x619d150[0..4] = [14,15,12,13], 0x619d170[16..18] = [19,18])
         12..=15 | 17..=20 => {
-            if menu {
+            if ctx.flies() {
+                b.fly_nose_up.label()
+            } else if menu {
                 Some("Arrows")
             } else if (b.move_forward, b.move_back, b.move_left, b.move_right) == (Bind::W, Bind::S, Bind::A, Bind::D) {
                 Some("WASD")
@@ -74,7 +100,7 @@ pub fn keycap_for_xbox_button(icon_id: u32, b: &KeyBindings, ctx: PlayContext, p
         // L3, the left stick click (0x619d170[10] = 16; the map's Recenter hint shows it)
         16 => match ctx {
             PlayContext::Menu => b.menu_lstick.label(),
-            PlayContext::Vehicle { .. } => b.veh_horn.label(),
+            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, PadSource::LS),
             PlayContext::OnFoot { .. } => b.sprint.label(),
         },
         // Right Stick (0x619d150[4..8] = [23,24,21,22], 0x619d170[18..20] = [28,27])
@@ -82,7 +108,7 @@ pub fn keycap_for_xbox_button(icon_id: u32, b: &KeyBindings, ctx: PlayContext, p
         // R3, the right stick click (0x619d170[13] = 25; the map's 2D View hint shows it)
         25 => match ctx {
             PlayContext::Menu => b.menu_rstick.label(),
-            PlayContext::Vehicle { .. } => b.veh_look_behind.label(),
+            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, PadSource::RS),
             PlayContext::OnFoot { .. } => b.look_behind.label(),
         },
         // A button (0x619d170[6] = 30)
@@ -90,20 +116,20 @@ pub fn keycap_for_xbox_button(icon_id: u32, b: &KeyBindings, ctx: PlayContext, p
             PlayContext::Menu => b.menu_select.label(),
             PlayContext::OnFoot { .. } if prompts.phone() => b.phone_accept.label().or_else(|| b.menu_select.label()),
             PlayContext::OnFoot { .. } => b.jump.label(),
-            PlayContext::Vehicle { .. } => b.veh_handbrake.label(),
+            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, PadSource::A),
         },
         // B button (0x619d170[5] = 31)
         31 if phone_exit => b.pause.label().or_else(|| b.phone_back.label()),
         31 => match ctx {
             PlayContext::Menu => b.menu_back.label(),
             PlayContext::OnFoot { .. } => b.crouch.label(),
-            PlayContext::Vehicle { .. } => b.veh_headlights.label(),
+            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, PadSource::B),
         },
         // X button (0x619d170[7] = 32)
         32 => match ctx {
             PlayContext::Menu => b.menu_x.label(),
             PlayContext::OnFoot { .. } => b.reload.label(),
-            PlayContext::Vehicle { .. } => b.veh_melee.label(),
+            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, PadSource::X),
         },
         // Y button (0x619d170[4] = 33)
         33 if pickup_body => b.interact.label(),
@@ -113,23 +139,23 @@ pub fn keycap_for_xbox_button(icon_id: u32, b: &KeyBindings, ctx: PlayContext, p
         34 if pickup_weapon => b.interact.label(),
         34 => match ctx {
             PlayContext::Menu => b.menu_tab_left.label(),
-            PlayContext::Vehicle { .. } => b.veh_aim.label(),
+            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, PadSource::LB),
             PlayContext::OnFoot { .. } => b.weapon_wheel.label(),
         },
         // LT (0x619d170[9] = 35)
         35 => match ctx {
-            PlayContext::Vehicle { .. } => b.veh_brake.label(),
+            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, PadSource::LeftTrigger),
             PlayContext::Menu | PlayContext::OnFoot { .. } => b.aim.label(),
         },
         // RB (0x619d170[11] = 36)
         36 => match ctx {
             PlayContext::Menu => b.menu_tab_right.label(),
-            PlayContext::Vehicle { .. } => b.veh_shoot.label(),
+            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, PadSource::RB),
             PlayContext::OnFoot { .. } => b.cover.label(),
         },
         // RT (0x619d170[12] = 37)
         37 => match ctx {
-            PlayContext::Vehicle { .. } => b.veh_accel.label(),
+            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, PadSource::RightTrigger),
             PlayContext::Menu | PlayContext::OnFoot { .. } => b.shoot.label(),
         },
         // View and Menu (0x619d170[15] = 38, [14] = 39). Which is which is not confirmed in the
@@ -247,6 +273,15 @@ fn label_for_single_token(token: &str, b: &KeyBindings, ctx: PlayContext, prompt
 
     match token {
         // --- Input groups ---
+        "INPUTGROUP_MOVE" | "INPUTGROUP_SCRIPT_LSTICK_ALL" if ctx.flies() => Some(
+            if (b.fly_nose_down, b.fly_nose_up, b.fly_roll_left, b.fly_roll_right)
+                == (Bind::Numpad8, Bind::Numpad5, Bind::Numpad4, Bind::Numpad6)
+            {
+                "Num 8 4 5 6"
+            } else {
+                b.fly_nose_up.label()?
+            },
+        ),
         "INPUTGROUP_MOVE" | "INPUTGROUP_SCRIPT_LSTICK_ALL" | "INPUTGROUP_FRONTEND_LSTICK_ALL" => Some(mv_all),
         "INPUTGROUP_LOOK" | "INPUTGROUP_WHEEL" | "INPUTGROUP_SCRIPT_RSTICK_ALL" | "INPUTGROUP_FRONTEND_RSTICK_ALL" => Some("Mouse"),
         "INPUTGROUP_SCRIPT_DPAD_ALL" | "INPUTGROUP_FRONTEND_DPAD_ALL" => Some("Arrows"),
@@ -351,6 +386,19 @@ fn label_for_single_token(token: &str, b: &KeyBindings, ctx: PlayContext, prompt
         "INPUT_VEH_RADIO_WHEEL" | "INPUT_VEH_NEXT_RADIO" => b.veh_radio_next.label(),
         "INPUT_VEH_PREV_RADIO" => b.veh_radio_prev.label().or_else(|| b.veh_radio_next.label()),
 
+        // --- Planes and helicopters ---
+        "INPUT_VEH_FLY_THROTTLE_UP" => b.fly_up.label(),
+        "INPUT_VEH_FLY_THROTTLE_DOWN" => b.fly_down.label(),
+        "INPUT_VEH_FLY_YAW_LEFT" => b.fly_left.label(),
+        "INPUT_VEH_FLY_YAW_RIGHT" => b.fly_right.label(),
+        "INPUT_VEH_FLY_ROLL_LR" | "INPUT_VEH_FLY_ROLL_LEFT_ONLY" => b.fly_roll_left.label(),
+        "INPUT_VEH_FLY_ROLL_RIGHT_ONLY" => b.fly_roll_right.label(),
+        "INPUT_VEH_FLY_PITCH_UD" | "INPUT_VEH_FLY_PITCH_UP_ONLY" => b.fly_nose_up.label(),
+        "INPUT_VEH_FLY_PITCH_DOWN_ONLY" => b.fly_nose_down.label(),
+        "INPUT_VEH_FLY_UNDERCARRIAGE" => b.fly_gear.label(),
+        "INPUT_VEH_FLY_ATTACK" | "INPUT_VEH_FLY_ATTACK2" => b.veh_shoot.label(),
+        "INPUT_VEH_FLY_SELECT_NEXT_WEAPON" | "INPUT_VEH_FLY_SELECT_PREV_WEAPON" => b.veh_weapon_cycle.label(),
+
         // --- Global / Phone / Menus ---
         "INPUT_MAP" | "INPUT_HUD_SPECIAL" | "INPUT_MULTIPLAYER_INFO" => b.map.label(),
         "INPUT_PHONE" => phone_open_label,
@@ -391,48 +439,48 @@ fn label_for_single_token(token: &str, b: &KeyBindings, ctx: PlayContext, prompt
         "PAD_A" | "PAD_A_BUTTON" | "INPUT_SCRIPT_RDOWN" => match ctx {
             PlayContext::Menu => b.menu_select.label(),
             PlayContext::OnFoot { .. } => b.jump.label(),
-            PlayContext::Vehicle { .. } => b.veh_handbrake.label(),
+            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, PadSource::A),
         },
         "PAD_B" | "PAD_B_BUTTON" | "INPUT_SCRIPT_RRIGHT" if phone_exit => b.pause.label().or_else(|| b.phone_back.label()),
         "PAD_B" | "PAD_B_BUTTON" | "INPUT_SCRIPT_RRIGHT" => match ctx {
             PlayContext::Menu => b.menu_back.label(),
             PlayContext::OnFoot { .. } => b.crouch.label(),
-            PlayContext::Vehicle { .. } => b.veh_headlights.label(),
+            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, PadSource::B),
         },
         "PAD_X" | "PAD_X_BUTTON" | "INPUT_SCRIPT_RLEFT" => match ctx {
             PlayContext::Menu => b.menu_x.label(),
             PlayContext::OnFoot { .. } => b.reload.label(),
-            PlayContext::Vehicle { .. } => b.veh_melee.label(),
+            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, PadSource::X),
         },
         "PAD_Y" | "PAD_Y_BUTTON" | "INPUT_SCRIPT_RUP" if pickup_body => b.interact.label(),
         "PAD_Y" | "PAD_Y_BUTTON" | "INPUT_SCRIPT_RUP" if menu => b.menu_y.label(),
         "PAD_Y" | "PAD_Y_BUTTON" | "INPUT_SCRIPT_RUP" => b.enter_vehicle.label(),
         "PAD_LB" | "PAD_L1" | "INPUT_SCRIPT_LB" if pickup_weapon => b.interact.label(),
         "PAD_LB" | "PAD_L1" | "INPUT_SCRIPT_LB" => match ctx {
-            PlayContext::Vehicle { .. } => b.veh_aim.label(),
+            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, PadSource::LB),
             PlayContext::Menu => b.menu_tab_left.label(),
             PlayContext::OnFoot { .. } => b.weapon_wheel.label(),
         },
         "PAD_RB" | "PAD_R1" | "INPUT_SCRIPT_RB" => match ctx {
-            PlayContext::Vehicle { .. } => b.veh_shoot.label(),
+            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, PadSource::RB),
             PlayContext::Menu => b.menu_tab_right.label(),
             PlayContext::OnFoot { .. } => b.cover.label(),
         },
         "PAD_LT" | "PAD_L2" | "INPUT_SCRIPT_LT" => match ctx {
-            PlayContext::Vehicle { .. } => b.veh_brake.label(),
+            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, PadSource::LeftTrigger),
             PlayContext::Menu | PlayContext::OnFoot { .. } => b.aim.label(),
         },
         "PAD_RT" | "PAD_R2" | "INPUT_SCRIPT_RT" => match ctx {
-            PlayContext::Vehicle { .. } => b.veh_accel.label(),
+            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, PadSource::RightTrigger),
             PlayContext::Menu | PlayContext::OnFoot { .. } => b.shoot.label(),
         },
         "PAD_LS" | "PAD_L3" | "PAD_LSTICK" | "INPUT_SCRIPT_LS" => match ctx {
-            PlayContext::Vehicle { .. } => b.veh_horn.label(),
+            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, PadSource::LS),
             PlayContext::Menu => b.menu_lstick.label(),
             PlayContext::OnFoot { .. } => b.sprint.label(),
         },
         "PAD_RS" | "PAD_R3" | "PAD_RSTICK" | "INPUT_SCRIPT_RS" => match ctx {
-            PlayContext::Vehicle { .. } => b.veh_look_behind.label(),
+            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, PadSource::RS),
             PlayContext::Menu => b.menu_rstick.label(),
             PlayContext::OnFoot { .. } => b.look_behind.label(),
         },
@@ -447,7 +495,7 @@ fn label_for_single_token(token: &str, b: &KeyBindings, ctx: PlayContext, prompt
         "PAD_DPAD_LEFT" | "PAD_LEFT" | "INPUT_SCRIPT_PAD_LEFT" => match ctx {
             PlayContext::Menu => b.phone_left.label().or(Some("Left")),
             PlayContext::OnFoot { .. } => b.phone_left.label(),
-            PlayContext::Vehicle { .. } => b.veh_radio_next.label(),
+            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, PadSource::LEFT),
         },
         "PAD_DPAD_RIGHT" | "PAD_RIGHT" | "INPUT_SCRIPT_PAD_RIGHT" => match ctx {
             PlayContext::Menu => b.phone_right.label().or(Some("Right")),
@@ -616,6 +664,21 @@ pub(crate) const ACTION_TOKENS: &[&str] = &[
     "INPUT_VEH_RADIO_WHEEL",
     "INPUT_VEH_NEXT_RADIO",
     "INPUT_VEH_PREV_RADIO",
+    "INPUT_VEH_FLY_THROTTLE_UP",
+    "INPUT_VEH_FLY_THROTTLE_DOWN",
+    "INPUT_VEH_FLY_YAW_LEFT",
+    "INPUT_VEH_FLY_YAW_RIGHT",
+    "INPUT_VEH_FLY_ROLL_LR",
+    "INPUT_VEH_FLY_ROLL_LEFT_ONLY",
+    "INPUT_VEH_FLY_ROLL_RIGHT_ONLY",
+    "INPUT_VEH_FLY_PITCH_UD",
+    "INPUT_VEH_FLY_PITCH_UP_ONLY",
+    "INPUT_VEH_FLY_PITCH_DOWN_ONLY",
+    "INPUT_VEH_FLY_UNDERCARRIAGE",
+    "INPUT_VEH_FLY_ATTACK",
+    "INPUT_VEH_FLY_ATTACK2",
+    "INPUT_VEH_FLY_SELECT_NEXT_WEAPON",
+    "INPUT_VEH_FLY_SELECT_PREV_WEAPON",
     "INPUT_MAP",
     "INPUT_HUD_SPECIAL",
     "INPUT_MULTIPLAYER_INFO",
@@ -1228,6 +1291,52 @@ mod tests {
             rewrite_prompt("~PAD_RT~ Accelerate  ~PAD_LT~ Brake  ~PAD_RB~ Shoot  ~PAD_LB~ Aim", &def, veh).as_deref(),
             Some("[W] Accelerate  [S] Brake  [LMB] Shoot  [RMB] Aim")
         );
+    }
+
+    #[test]
+    fn aircraft_have_their_own_keys() {
+        let b = crate::menu_ui::gta_v();
+        let kind = |vehicle_kind, is_driver| PlayContext::Vehicle { is_driver, vehicle_kind };
+        for aircraft in [1, 5, 6] {
+            let ctx = kind(aircraft, true);
+            let says = |s: &str| rewrite_prompt(s, &b, ctx).unwrap();
+            assert_eq!(
+                says("~PAD_RT~ ~PAD_LT~ ~PAD_X~ ~PAD_B~ ~PAD_LS~ ~PAD_RB~"),
+                "[W] [S] [A] [D] [G] [LMB]"
+            );
+            assert_eq!(
+                says("~INPUT_VEH_FLY_THROTTLE_UP~ ~INPUT_VEH_FLY_YAW_RIGHT~ ~INPUT_VEH_FLY_UNDERCARRIAGE~"),
+                "[W] [D] [G]"
+            );
+            assert_eq!(says("~INPUTGROUP_SCRIPT_LSTICK_ALL~"), "[Num 8 4 5 6]");
+            // The pictures of buttons, and that these keys really press them.
+            let none = PromptState::default();
+            for (icon, key) in [
+                (37, KeycapId::W),
+                (35, KeycapId::S),
+                (32, KeycapId::A),
+                (31, KeycapId::D),
+                (16, KeycapId::G),
+                (14, KeycapId::Num5),
+                (33, KeycapId::F),
+                (36, KeycapId::Lmb),
+                (34, KeycapId::Rmb),
+                (5, KeycapId::Q),
+            ] {
+                assert_eq!(keycap_for_icon(icon, &b, ctx, none), Some(key), "{icon}");
+                assert_eq!(keycap_for_xbox_button(icon, &b, ctx, none), Some(key), "{icon}");
+            }
+        }
+        // In the back of a helicopter, and in a car.
+        for ctx in [kind(5, false), kind(0, true)] {
+            assert_eq!(rewrite_prompt("~PAD_LS~", &b, ctx).as_deref(), Some("[E]"));
+        }
+        for name in ACTION_TOKENS {
+            assert!(
+                label_for_single_token(name, &b, kind(1, true), PromptState::default()).is_some() || name.ends_with("DIVE"),
+                "{name}"
+            );
+        }
     }
 
     #[test]

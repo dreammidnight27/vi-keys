@@ -2052,13 +2052,14 @@ mod win {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::board::Act;
+    use crate::board::{Act, MOUSE_TAB, SETTINGS_TAB};
     use crate::menu_ui::{gta_v, gta_v_mouse, Status, MENU_KEY, MENU_KEY_TEXT};
 
     pub fn model() -> Model {
         Model {
             binds: gta_v(),
             mouse: gta_v_mouse(),
+            flight: crate::fly::Flight::default(),
             status: Status::Working,
             theme: 0,
             strokes: crate::strokes::Strokes::OFF,
@@ -2095,7 +2096,7 @@ mod tests {
         assert_eq!(u.press(Bind::K, ctrl), Does::Close);
         assert_eq!(u.press(Bind::K, Combo { shift: true, ..ctrl }), Does::Close, "while sprinting");
         // Another key, and the button that brings it back.
-        click_on(&mut u, Act::Tab(4));
+        click_on(&mut u, Act::Tab(SETTINGS_TAB));
         click_on(&mut u, Act::MenuKey);
         assert_eq!((u.press(Bind::F7, NONE), u.model.menu_key), (Does::Save, Combo::plain(Bind::F7)));
         assert_eq!(click_on(&mut u, Act::MenuKeyReset), Does::Save);
@@ -2116,7 +2117,7 @@ mod tests {
         assert_eq!(u.press(Bind::WheelUp, NONE), Does::Save);
         assert_eq!(u.model.binds.jump, Bind::WheelUp);
         // The menu's keys.
-        click_on(&mut u, Act::Tab(4));
+        click_on(&mut u, Act::Tab(SETTINGS_TAB));
         click_on(&mut u, Act::MenuKey);
         let ctrl = Combo { ctrl: true, ..NONE };
         assert_eq!(
@@ -2172,7 +2173,7 @@ mod tests {
     #[test]
     fn only_the_hotkey_and_close_close_it() {
         let mut u = on_insert();
-        for tab in 0..5 {
+        for tab in 0..=SETTINGS_TAB {
             click_on(&mut u, Act::Tab(tab));
             for &b in PRESSABLE {
                 // Not on Close, where Enter is a click.
@@ -2203,7 +2204,7 @@ mod tests {
     #[test]
     fn hotkey_changed_and_back() {
         let mut u = on_insert();
-        click_on(&mut u, Act::Tab(4));
+        click_on(&mut u, Act::Tab(SETTINGS_TAB));
         for (b, picked) in [(Bind::F7, Bind::F7), (Bind::Insert, Bind::Insert)] {
             click_on(&mut u, Act::MenuKey);
             assert_eq!(u.press(b, NONE), Does::Save);
@@ -2225,7 +2226,7 @@ mod tests {
     #[test]
     fn sliders_are_smooth() {
         let mut u = Ui::new(model());
-        click_on(&mut u, Act::Tab(3));
+        click_on(&mut u, Act::Tab(MOUSE_TAB));
         let b = u.board.boxes(&u.model.keys()).into_iter().find(|b| b.is(Act::Slide(0))).unwrap();
         let y = b.y + 20.0;
         u.point(b.x + 1.0, y);

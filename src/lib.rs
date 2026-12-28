@@ -31,6 +31,11 @@
 //! * `weapon_wheel_scroll`: `"true"` (default) or `"false"`: scrolling opens the weapon wheel and steps through it.
 //! * `weapon_wheel_hold`: seconds the wheel stays open after the last scroll, default `1.2`.
 //! * `mouse_smoothing`: easing time in seconds, default `0.03` (`0` = off).
+//! * `fly_smooth`: `"true"` (default) or `"false"`: in aircraft, keys push the stick over in a moment instead of at once.
+//! * `fly_steady`: `"true"`: aircraft that are let go level out and keep their height (default `"false"`).
+//! * `fly_mouse`: `"true"`: the mouse flies aircraft, and `bind_fly_mouse` held looks around (default `"false"`: the other way round).
+//! * `fly_mouse_speed`: `"Slow"`, `"Normal"` (default) or `"Fast"`; `fly_mouse_invert`: `"true"` to climb by pushing the mouse forward.
+//! * `fly_swap_nose`: `"true"` to swap the keys for nose up and nose down (default `"false"`).
 //! * `hold_ms`: how long a button is held for what the game wants held, default `500`.
 //!
 //! Environment variable overrides:
@@ -48,6 +53,7 @@
 extern crate alloc;
 
 mod board;
+mod fly;
 mod icon_movie;
 mod input;
 mod kbm;
@@ -144,6 +150,17 @@ fn register(m: &mut Mod) {
         kbm::set_hold_ms(ms);
     }
 
+    let mut flight = fly::Flight::default();
+    for s in &fly::SWITCHES {
+        if let Some(v) = m.setting(s.key) {
+            *(s.of)(&mut flight) = is_enabled_str(v);
+        }
+    }
+    if let Some(i) = m.setting("fly_mouse_speed").and_then(fly::Flight::speed_named) {
+        flight.speed = i;
+    }
+    kbm::apply_flight(&flight);
+
     let screen = !m.setting("keyboard_screen").is_some_and(is_disabled_str);
     let theme = board::theme_named(m.setting("theme").unwrap_or_default());
     let strokes = strokes::Strokes::parse(
@@ -177,6 +194,7 @@ fn register(m: &mut Mod) {
     let model = menu_ui::Model {
         binds: bindings,
         mouse,
+        flight,
         status,
         theme,
         strokes,

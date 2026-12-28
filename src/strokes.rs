@@ -233,10 +233,7 @@ impl Shown {
             .map(|((&(b, name), at), light)| Cell {
                 at,
                 name,
-                // Only two-wheelers do these, and what the player drives isn't known: said when it is tried.
-                label: key_label(k, b, scene)
-                    .filter(|l| light.level > 0.0 || !matches!(*l, "Wheelie" | "Stoppie"))
-                    .unwrap_or(""),
+                label: key_label(k, b, scene).unwrap_or(""),
                 lit: ease(light.level),
                 alpha: 1.0,
                 wide: false,
@@ -285,11 +282,12 @@ mod tests {
         ..FOOT
     };
     const fn car(is_driver: bool) -> Scene {
+        riding(is_driver, 0)
+    }
+    /// In a vehicle of the game's `kind`: 1 is a plane, 5 a helicopter, 7 a motorbike, 8 a bicycle.
+    const fn riding(is_driver: bool, vehicle_kind: u8) -> Scene {
         Scene {
-            ctx: PlayContext::Vehicle {
-                is_driver,
-                vehicle_kind: 0,
-            },
+            ctx: PlayContext::Vehicle { is_driver, vehicle_kind },
             ..FOOT
         }
     }
@@ -311,6 +309,15 @@ mod tests {
             ["Gas", "Left", "Brake", "Right", "", "", "Handbrake", "Shoot", "Gun"]
         );
         assert_eq!(labels(&k, car(false)), ["", "", "", "", "", "", "", "Shoot", "Gun"]);
+        for bike in [7, 8] {
+            assert_eq!(labels(&k, riding(true, bike))[4..7], ["Stoppie", "Wheelie", "Handbrake"]);
+        }
+        assert_eq!(
+            labels(&k, riding(true, 1)),
+            ["Faster", "Turn L", "Slower", "Turn R", "Mouse fly", "", "", "Shoot", "Gun"]
+        );
+        assert_eq!(labels(&k, riding(true, 5))[..4], ["Up", "Turn L", "Down", "Turn R"]);
+        assert_eq!(labels(&k, riding(false, 1)), labels(&k, car(false)), "a passenger");
         let menu = Scene {
             ctx: PlayContext::Menu,
             ..FOOT
@@ -337,11 +344,24 @@ mod tests {
             (Bind::WheelUp, GUN, "Next gun"),
             (Bind::WheelDown, scope, "Zoom out"),
             (Bind::WheelDown, phone, "Down"),
-            (Bind::Ctrl, car(true), "Wheelie"),
+            (Bind::G, riding(true, 1), "Gear"),
+            (Bind::F, riding(true, 5), "Get out"),
+            (Bind::F, car(false), "Get out"),
+            (Bind::C, car(true), "Behind"),
+            (Bind::Numpad8, riding(true, 6), "Nose dn"),
+            (Bind::Q, riding(true, 1), "Radio"),
         ] {
             assert_eq!(key_label(&k, b, scene), Some(want), "{b:?} {scene:?}");
         }
-        assert_eq!(key_label(&k, Bind::O, FOOT), None);
+        for (b, scene) in [
+            (Bind::O, FOOT),
+            (Bind::Shift, car(true)),
+            (Bind::Ctrl, car(true)),
+            (Bind::H, riding(true, 1)),
+            (Bind::CapsLock, riding(true, 5)),
+        ] {
+            assert_eq!(key_label(&k, b, scene), None, "{b:?} {scene:?}");
+        }
         // The player's own keys count.
         k.jump = Bind::J;
         k.crouch = Bind::Shift;

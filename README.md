@@ -10,6 +10,7 @@
   <b><a href="https://github.com/dreammidnight27/vi-keys/raw/main/download/vi-keys-1.0.0.zip">Download 1.0.0</a></b>
   &nbsp;&middot;&nbsp; <a href="#install">How to install</a>
   &nbsp;&middot;&nbsp; <a href="#the-keys">All the keys</a>
+  &nbsp;&middot;&nbsp; <a href="#flying">Flying</a>
   &nbsp;&middot;&nbsp; <a href="CHANGELOG.md">Changelog</a>
 </p>
 
@@ -20,14 +21,15 @@
 </p>
 <p align="center">
   <a href="pictures/2-driving.png"><img src="pictures/small/2-driving.jpg" alt="Driving: drive, shoot, duck from the cops or pull a wheelie" width="49%"></a>
-  <a href="pictures/3-phone-and-menus.png"><img src="pictures/small/3-phone-and-menus.jpg" alt="Phone and menus: move the map, scroll to zoom, click to pick" width="49%"></a>
+  <a href="pictures/3-flying.png"><img src="pictures/small/3-flying.jpg" alt="Flying: planes and helicopters get their own keys, and help to keep them steady" width="49%"></a>
 </p>
 <p align="center">
-  <a href="pictures/4-mouse.png"><img src="pictures/small/4-mouse.jpg" alt="Mouse: sensitivity, smoothing and more, with sliders" width="49%"></a>
-  <a href="pictures/5-settings.png"><img src="pictures/small/5-settings.jpg" alt="Settings: six themes, and any key or combo to open the menu" width="49%"></a>
+  <a href="pictures/4-phone-and-menus.png"><img src="pictures/small/4-phone-and-menus.jpg" alt="Phone and menus: move the map, scroll to zoom, click to pick" width="49%"></a>
+  <a href="pictures/5-mouse.png"><img src="pictures/small/5-mouse.jpg" alt="Mouse: sensitivity, smoothing and more, with sliders" width="49%"></a>
 </p>
 <p align="center">
-  <a href="pictures/6-other-mods.png"><img src="pictures/small/6-other-mods.jpg" alt="Other mods: a dot means another mod uses that key too" width="100%"></a>
+  <a href="pictures/6-settings.png"><img src="pictures/small/6-settings.jpg" alt="Settings: six themes, and any key or combo to open the menu" width="49%"></a>
+  <a href="pictures/7-other-mods.png"><img src="pictures/small/7-other-mods.jpg" alt="Other mods: a dot means another mod uses that key too" width="49%"></a>
 </p>
 <p align="center"><sub>Click a picture to see it in 4K.</sub></p>
 
@@ -154,14 +156,32 @@ To have the menu drawn in the game instead of in a window, add this to the end o
 
 **Settings > Show keystrokes** puts your keys in a corner of the game, for videos: W A S D, Shift, Ctrl, Space and both
 clicks. They light up when you press them and say what they do right now: left click is Punch with empty hands, Shoot with
-a gun and Pick on the phone, and W is Gas in a car. Any other game key you press shows up next to them for a moment. Pick the size and corner there too. It uses the menu's
+a gun and Pick on the phone, and W is Gas in a car and Faster in a plane. Any other game key you press shows up next to them for a moment. Pick the size and corner there too. It uses the menu's
 theme, clicks go through it, and it hides when you switch to another program.
 
 It is a window of its own over the game. In OBS, use **Display Capture**: Game Capture may not record it. The game needs
 to be borderless or windowed. Turn it off when you aren't recording if the game feels slower with it.
 
-The mod can't tell a car from a motorbike yet, so in a vehicle Ctrl and Shift only say Wheelie and Stoppie while you press
-them.
+## Flying
+
+Planes and helicopters have their own keys, the same as in GTA V. They are on the menu's **Flying** page, with options that
+make flying easier:
+
+- **Smooth keys** (on): a tap moves the stick a little, and holding the key moves it all the way. Without it, every tap is a
+  full pull.
+- **Steady flight** (off): let go of the keys and the aircraft levels out and keeps its height. A and D then lean a plane into
+  the turn, so you can fly with one hand. Your own keys always win.
+- **Fly with the mouse** (off): when it's on, the mouse is the stick, and you hold Shift to look around. When it's off, the mouse
+  looks around, and you hold Shift to fly with it. You can pick its speed and invert it.
+- **Swap nose up and down** (off): for when Numpad 8 and 5 go the wrong way in your game.
+
+Take off in a plane: hold W, and once it is fast, hold Numpad 5. In a helicopter, W goes up, S goes down and Numpad 8 tips the
+nose down to fly forward.
+
+No numpad? Hold Shift and fly with the mouse, or put Nose and Roll on other keys.
+
+Steady flight watches how the aircraft moves and steers against it. So far it has flown lots of different planes and
+helicopters in a simulation, not in the real game, so try it up high first.
 
 ## The keys
 
@@ -175,7 +195,7 @@ Checked one by one against GTA VI's own control list. Where GTA VI has something
 | Ctrl | Crouch (hold: sit) | Left click | Shoot |
 | Q | Take cover, dive in water | Right click | Draw the gun or put it away |
 | E | Interact, pick up | Tab (hold) | Vehicle weapons |
-| F | Get in, grab, swap gun while aiming | E | Horn, nitrous, landing gear |
+| F | Get in, grab, swap gun while aiming | E | Horn, nitrous |
 | Left click | Shoot, punch | H | Headlights (bicycle: hop) |
 | Right click | Aim, lock on to someone | W and S together | Burnout |
 | R | Reload, punch | X (hold) | Duck (hide from the cops) |
@@ -185,10 +205,20 @@ Checked one by one against GTA VI's own control list. Where GTA VI has something
 | C | Look behind | C | Look behind |
 | | | R | Cinematic camera |
 | | | Ctrl / Shift on the gas | Wheelie / stoppie |
-| | | Numpad 8 5 4 6 | Aircraft nose down, up, roll |
-| | | Numpad 7 9 | Aircraft turn left, right |
 
-Everywhere: V camera, M map, Alt switch between Jason and Lucia, Caps Lock Focus, B (hold) partner menu, Z mission objective
+| In planes and helicopters | |
+|---|---|
+| W / S | More or less power; a helicopter goes up or down |
+| A / D | Turn left or right |
+| Numpad 8 / 5 | Nose down or up |
+| Numpad 4 / 6 | Roll left or right |
+| Shift (hold) | Fly with the mouse |
+| G | Landing gear |
+| Left click, right click, Tab | Shoot, draw the gun, weapons |
+| Q | Next radio station (hold: vehicle menu) |
+| C, R, F | Look behind, cinematic camera, get out |
+
+Everywhere: V camera, M map, Alt switch between Jason and Lucia, Caps Lock Focus (not in aircraft), B (hold) partner menu, Z mission objective
 (hold: directions), middle click or Up phone, Esc pause. The arrow keys are the D-pad. On a bicycle, Space sprints. As a
 passenger, right click aims and left click shoots.
 
@@ -218,9 +248,12 @@ look in `viper\logs`. With more than one VIper mod, that log is `viper\mods\vi-k
 Then play: take cover (Q), talk or open a door (E), change the camera (V), get in a car (F), headlights (H), radio (hold
 Q), duck (hold X), switch character (Alt).
 
+In a helicopter, up high: W climbs, Numpad 8 goes forward and A and D turn it. If Numpad 8 and 5 go the wrong way, turn on
+**Swap nose up and down**. Then try **Steady flight**: let go of everything, and it should level out and stay at its height.
+
 ### A key does the wrong thing?
 
-The mod writes down what the game makes of every key, the first time you use it on foot, with a gun, driving, as a
+The mod writes down what the game makes of every key, the first time you use it on foot, with a gun, driving, flying, as a
 passenger, on the phone and in menus. There is nothing to turn on. Press each key once, close the game, and look in
 `viper\viper.log` (with other VIper mods: `viper\mods\vi-keys.log`) for the `key check` lines, or send that file:
 

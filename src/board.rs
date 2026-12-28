@@ -6,10 +6,11 @@ use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
+use crate::fly::{Flight, SPEEDS, SWITCHES};
 use crate::kbm::{Bind, KeyBindings, MouseConfig, PlayContext};
 use crate::menu_ui::{
-    clash, gta_v, gta_v_mouse, menu_key_name, next_step, overlap, shown, Action, Combo, Status, ACTIONS, CAR, DIALS, FOOT, MENUS, MENU_KEY,
-    PHONE, PRESSABLE, P_CAR, P_FOOT, P_MENUS, P_PHONE,
+    clash, gta_v, gta_v_mouse, menu_key_name, next_step, overlap, shown, Action, Combo, Status, ACTIONS, CAR, DIALS, FLY, FOOT, MENUS,
+    MENU_KEY, PHONE, PRESSABLE, P_CAR, P_FLY, P_FOOT, P_MENUS, P_PHONE,
 };
 use crate::others;
 use crate::strokes::{Scene, Strokes, CORNERS, SIZES};
@@ -33,6 +34,10 @@ pub enum Act {
     Invert,
     ScrollWheel,
     ResetMouse,
+    /// One of [`SWITCHES`], the next mouse speed for flying, and all of these instead of a key.
+    Fly(usize),
+    FlySpeed,
+    FlyOptions,
     Theme(usize),
     /// Change the key that opens the menu.
     MenuKey,
@@ -76,15 +81,18 @@ pub struct Box {
     pub act: Option<Act>,
 }
 
-const TABS: [(&str, u8); 5] = [
+const TABS: [(&str, u8); 6] = [
     ("On foot", FOOT),
     ("Driving", CAR),
+    ("Flying", FLY),
     ("Phone and menus", PHONE | MENUS),
     ("Mouse", 0),
     ("Settings", 0),
 ];
-const MOUSE_TAB: usize = 3;
-const SETTINGS_TAB: usize = 4;
+const FLY_TAB: usize = 2;
+const PHONE_TAB: usize = 3;
+pub const MOUSE_TAB: usize = 4;
+pub const SETTINGS_TAB: usize = 5;
 
 pub struct Theme {
     pub name: &'static str,
@@ -390,6 +398,16 @@ pub fn key_name(b: Bind) -> &'static str {
         Bind::Right => "Right arrow",
         Bind::XButton1 => "Side button 1",
         Bind::XButton2 => "Side button 2",
+        Bind::Numpad0 => "Numpad 0",
+        Bind::Numpad1 => "Numpad 1",
+        Bind::Numpad2 => "Numpad 2",
+        Bind::Numpad3 => "Numpad 3",
+        Bind::Numpad4 => "Numpad 4",
+        Bind::Numpad5 => "Numpad 5",
+        Bind::Numpad6 => "Numpad 6",
+        Bind::Numpad7 => "Numpad 7",
+        Bind::Numpad8 => "Numpad 8",
+        Bind::Numpad9 => "Numpad 9",
         b => shown(b),
     }
 }
@@ -431,8 +449,12 @@ fn short(a: &Action) -> &'static str {
         "bind_partner_menu" => "Partner",
         "bind_objective" => "Mission",
         "bind_veh_duck" => "Duck",
-        "bind_veh_yaw_left" => "Turn L",
-        "bind_veh_yaw_right" => "Turn R",
+        "bind_fly_up" => "Power +",
+        "bind_fly_down" => "Power -",
+        "bind_fly_left" => "Turn L",
+        "bind_fly_right" => "Turn R",
+        "bind_fly_gear" => "Gear",
+        "bind_fly_mouse" => "Mouse fly",
         "bind_look_behind" | "bind_veh_look_behind" => "Behind",
         "bind_veh_accel" => "Gas",
         "bind_veh_brake" => "Brake",
@@ -444,10 +466,10 @@ fn short(a: &Action) -> &'static str {
         "bind_veh_indicator_right" => "Signal R",
         "bind_veh_lean_forward" => "Stoppie",
         "bind_veh_lean_back" => "Wheelie",
-        "bind_veh_nose_down" => "Nose dn",
-        "bind_veh_nose_up" => "Nose up",
-        "bind_veh_roll_left" => "Roll L",
-        "bind_veh_roll_right" => "Roll R",
+        "bind_fly_nose_down" => "Nose dn",
+        "bind_fly_nose_up" => "Nose up",
+        "bind_fly_roll_left" => "Roll L",
+        "bind_fly_roll_right" => "Roll R",
         "bind_camera_switch" => "Camera",
         "bind_pause" => "Pause",
         "bind_character_wheel" => "Switch",
@@ -461,6 +483,14 @@ fn short(a: &Action) -> &'static str {
         "bind_menu_lstick" => "L stick",
         "bind_menu_rstick" => "R stick",
         _ => a.name,
+    }
+}
+
+/// [`short`], for someone who sits in a vehicle already.
+fn short_inside(a: &Action) -> &'static str {
+    match a.key {
+        "bind_enter_vehicle" => "Get out",
+        _ => short(a),
     }
 }
 
@@ -501,12 +531,23 @@ pub fn key_label(k: &KeyBindings, b: Bind, scene: Scene) -> Option<&'static str>
                 _ => short(a),
             })
         }
-        // What only vehicles have goes first: Shift is also Sprint there, on a bicycle.
-        PlayContext::Vehicle { is_driver, .. } => here(CAR)
-            .find(|a| a.group == P_CAR)
-            .or_else(|| here(CAR).next())
-            .filter(|a| is_driver || !DRIVER_ONLY.contains(&a.key))
-            .map(short),
+        ctx if ctx.flies() => here(FLY).next().map(|a| match a.key {
+            "bind_fly_up" if ctx.hovers() => "Up",
+            "bind_fly_down" if ctx.hovers() => "Down",
+            "bind_fly_up" => "Faster",
+            "bind_fly_down" => "Slower",
+            _ => short_inside(a),
+        }),
+        PlayContext::Vehicle { is_driver, .. } => {
+            let does =
+                |a: &&Action| (is_driver || !DRIVER_ONLY.contains(&a.key)) && (scene.ctx.rides() || !TWO_WHEELS_ONLY.contains(&a.key));
+            // What only vehicles have goes first: Shift is also Sprint there, on a bicycle.
+            here(CAR)
+                .filter(does)
+                .find(|a| a.group == P_CAR)
+                .or_else(|| here(CAR).find(does))
+                .map(short_inside)
+        }
     }
 }
 
@@ -522,6 +563,9 @@ const DRIVER_ONLY: &[&str] = &[
     "bind_veh_lean_forward",
     "bind_veh_lean_back",
 ];
+
+/// These do nothing in a car: the wheelie and the stoppie, and pedalling.
+const TWO_WHEELS_ONLY: &[&str] = &["bind_veh_lean_forward", "bind_veh_lean_back", "bind_sprint"];
 
 /// What a key also does on the phone and in menus because of an action it has elsewhere.
 struct Extra {
@@ -567,6 +611,7 @@ fn extras(k: &KeyBindings, b: Bind) -> Vec<Extra> {
 pub struct Keys<'a> {
     pub binds: &'a mut KeyBindings,
     pub mouse: &'a mut MouseConfig,
+    pub flight: &'a mut Flight,
     pub status: Status,
     pub save_failed: bool,
     pub theme: &'a mut usize,
@@ -715,9 +760,9 @@ impl Board {
         } else {
             add("title".into(), "title", [LEFT, 98.0, 380.0, 60.0], 0, "VI Keys", "", None);
         }
-        let mut x = 590.0;
+        let mut x = 580.0;
         for (i, (name, _)) in TABS.iter().enumerate() {
-            let w = if i == 2 { 220.0 } else { 150.0 };
+            let w = if i == PHONE_TAB { 220.0 } else { 150.0 };
             add(
                 format!("tab{i}"),
                 "button",
@@ -956,8 +1001,16 @@ impl Board {
             } else {
                 Vec::new()
             };
-            let first = here.first().map(|&i| short(&ACTIONS[i])).or(extra.first().map(|e| e.short));
-            let sub = match (first, here.len() + extra.len()) {
+            let name = if places & FOOT == 0 { short_inside } else { short };
+            let mut names: Vec<&str> = Vec::new();
+            for n in here.iter().map(|&i| name(&ACTIONS[i])).chain(extra.iter().map(|e| e.short)) {
+                // Two actions can come down to one, as looking behind on foot and in vehicles.
+                if !names.contains(&n) {
+                    names.push(n);
+                }
+            }
+            let first = names.first().copied();
+            let sub = match (first, names.len()) {
                 (None, _) if opens => "Menu".to_string(),
                 (None, _) => String::new(),
                 (Some(s), 1) => s.to_string(),
@@ -1002,7 +1055,7 @@ impl Board {
                 add(
                     "no".into(),
                     "button",
-                    [left, LOW + 200.0, 200.0, 50.0],
+                    [left, LOW + 192.0, 200.0, 50.0],
                     0,
                     "Cancel",
                     "",
@@ -1022,7 +1075,7 @@ impl Board {
                 add(
                     "no".into(),
                     "button",
-                    [left, LOW + 200.0, 200.0, 50.0],
+                    [left, LOW + 192.0, 200.0, 50.0],
                     0,
                     "Cancel",
                     "",
@@ -1041,6 +1094,68 @@ impl Board {
             }
             // Only on the Settings tab, drawn above.
             (Mode::MenuKey, _) => {}
+            (Mode::Normal, None) if self.tab == FLY_TAB => {
+                let how = "Or press one. What's on the right makes flying easier.";
+                add("m1".into(), "text", [left, LOW + 92.0, 340.0, 90.0], 0, how, "", None);
+                for (i, s) in SWITCHES.iter().enumerate() {
+                    let on = s.is_on(*k.flight);
+                    // The mouse's own two share a line with its speed.
+                    let (x, w, line) = match s.key {
+                        "fly_mouse_invert" => (col + 376.0, 260.0, 3),
+                        "fly_swap_nose" => (col, 360.0, 4),
+                        _ => (col, 360.0, i),
+                    };
+                    let y = LOW + 20.0 + line as f32 * 58.0;
+                    let help = match (s.key, on, k.binds.fly_mouse) {
+                        ("fly_mouse", true, Bind::None) => "The mouse is the stick.".into(),
+                        ("fly_mouse", true, b) => format!("The mouse is the stick. Hold {} to look around.", key_name(b)),
+                        ("fly_mouse", false, Bind::None) => "The mouse looks around.".into(),
+                        ("fly_mouse", false, b) => format!("The mouse looks around. Hold {} to fly with it.", key_name(b)),
+                        ("fly_mouse_invert", true, _) => "Push the mouse forward to climb.".into(),
+                        ("fly_mouse_invert", false, _) => "Pull the mouse back to climb.".into(),
+                        _ => String::from(s.help),
+                    };
+                    add(
+                        format!("fs{i}"),
+                        "choice",
+                        [x, y, w, 48.0],
+                        if on { USED } else { 0 },
+                        s.name,
+                        if on { "On" } else { "Off" },
+                        Some(Act::Fly(i)),
+                    );
+                    let x = x + w + 20.0;
+                    add(format!("fh{i}"), "text", [x, y + 9.0, RIGHT - 24.0 - x, 32.0], 0, &help, "", None);
+                }
+                add(
+                    "fv".into(),
+                    "button",
+                    [col, LOW + 20.0 + 3.0 * 58.0, 360.0, 48.0],
+                    0,
+                    &format!("Mouse speed: {}", k.flight.speed_name()),
+                    "",
+                    Some(Act::FlySpeed),
+                );
+                let b = &*k.binds;
+                let mut tip = String::new();
+                if b.fly_up != Bind::None && b.fly_nose_up != Bind::None {
+                    let (up, nose) = (key_name(b.fly_up), key_name(b.fly_nose_up));
+                    tip += &format!("Plane: hold {up}, then {nose} to take off. ");
+                }
+                if b.fly_up != Bind::None && b.fly_nose_down != Bind::None {
+                    let (up, nose) = (key_name(b.fly_up), key_name(b.fly_nose_down));
+                    tip += &format!("Helicopter: {up} goes up, {nose} goes forward.");
+                }
+                add(
+                    "tip".into(),
+                    "text",
+                    [col, LOW + 316.0, RIGHT - 24.0 - col, 32.0],
+                    0,
+                    tip.trim_end(),
+                    "",
+                    None,
+                );
+            }
             (Mode::Normal, None) => {
                 add(
                     "m1".into(),
@@ -1107,12 +1222,23 @@ impl Board {
                 add(
                     "addh".into(),
                     "button",
-                    [left, LOW + 200.0, 300.0, 50.0],
+                    [left, LOW + 192.0, 300.0, 50.0],
                     0,
                     "Put something here",
                     "",
                     Some(Act::AddHere),
                 );
+                if self.tab == FLY_TAB {
+                    add(
+                        "flyo".into(),
+                        "button",
+                        [left, LOW + 250.0, 300.0, 50.0],
+                        0,
+                        "Flying options",
+                        "",
+                        Some(Act::FlyOptions),
+                    );
+                }
                 let mut most = 6;
                 if opens {
                     // Its own line, under the others.
@@ -1160,9 +1286,12 @@ impl Board {
                     let y = LOW + 20.0 + n as f32 * 57.0;
                     let a = &ACTIONS[i];
                     let place = match a.places {
-                        p if p & (FOOT | CAR) == FOOT | CAR => "Everywhere",
+                        p if p & (FOOT | CAR | FLY) == FOOT | CAR | FLY => "Everywhere",
+                        p if p & (FOOT | CAR) == FOOT | CAR => "Foot + car",
                         p if p & FOOT != 0 => "On foot",
+                        p if p & (CAR | FLY) == CAR | FLY => "In vehicles",
                         p if p & CAR != 0 => "Driving",
+                        p if p & FLY != 0 => "Flying",
                         p if p & PHONE != 0 => "Phone",
                         _ => "Menus",
                     };
@@ -1253,6 +1382,7 @@ impl Board {
         (0..ACTIONS.len()).filter(move |&i| match tab {
             0 => ACTIONS[i].group == P_FOOT,
             1 => ACTIONS[i].group == P_CAR,
+            FLY_TAB => ACTIONS[i].group == P_FLY || ACTIONS[i].group == P_CAR && ACTIONS[i].places & FLY != 0,
             _ => ACTIONS[i].group == P_PHONE || ACTIONS[i].group == P_MENUS,
         })
     }
@@ -1511,6 +1641,9 @@ impl Board {
                 if self.mode != Mode::Normal && (self.mode == Mode::Choosing || self.mode == Mode::MenuKey || t >= MOUSE_TAB) {
                     self.mode = Mode::Normal;
                 }
+                if t == FLY_TAB && self.mode == Mode::Normal {
+                    self.picked = None;
+                }
                 self.tab = t;
             }
             Act::Change(i) => self.mode = Mode::Listening(i),
@@ -1580,6 +1713,19 @@ impl Board {
                 };
                 return Then::Changed;
             }
+            Act::Fly(i) => {
+                let on = (SWITCHES[i].of)(k.flight);
+                *on = !*on;
+                return Then::Changed;
+            }
+            Act::FlySpeed => {
+                k.flight.speed = (k.flight.speed + 1) % SPEEDS.len();
+                return Then::Changed;
+            }
+            Act::FlyOptions => {
+                self.picked = None;
+                self.focus = Act::Fly(0);
+            }
             Act::Theme(i) => {
                 if *k.theme != i {
                     *k.theme = i;
@@ -1641,8 +1787,10 @@ mod tests {
     fn with<R>(f: impl FnOnce(&mut Board, &mut Keys<'_>) -> R) -> R {
         let (mut binds, mut mouse, mut theme, mut menu_key) = (gta_v(), gta_v_mouse(), 0, MENU_KEY);
         let mut strokes = Strokes::OFF;
+        let mut flight = Flight::default();
         let mut k = Keys {
             strokes: &mut strokes,
+            flight: &mut flight,
             binds: &mut binds,
             mouse: &mut mouse,
             status: Status::Working,
@@ -1734,9 +1882,9 @@ mod tests {
             assert_eq!(click_on(b, k, Act::Key(Bind::R)), Then::Nothing);
             assert_eq!(names(b, k), ["Reload", "Melee attack", "Cinematic camera", "X button"]);
             click_on(b, k, Act::Key(Bind::RShift));
-            assert_eq!(names(b, k), ["Sprint", "Stoppie"]);
+            assert_eq!(names(b, k), ["Sprint", "Stoppie", "Mouse flying, hold"]);
             click_on(b, k, Act::Key(Bind::Lmb));
-            assert_eq!(names(b, k), ["Shoot, punch", "Shoot from the car"]);
+            assert_eq!(names(b, k), ["Shoot, punch", "Shoot in vehicles"]);
             click_on(b, k, Act::Key(Bind::J));
             assert!(names(b, k).is_empty());
             b.look_at(Bind::Ctrl);
@@ -1752,7 +1900,7 @@ mod tests {
                 b.boxes(k).into_iter().filter(|x| x.id.starts_with("en")).map(|x| x.label).collect()
             };
             assert_eq!(sub(b, k, Bind::W), "Forward");
-            click_on(b, k, Act::Tab(2));
+            click_on(b, k, Act::Tab(PHONE_TAB));
             for (key, what) in [
                 (Bind::W, "Map up"),
                 (Bind::S, "Map dn"),
@@ -1810,22 +1958,22 @@ mod tests {
     #[test]
     fn every_action_can_be_chosen_on_some_tab() {
         let mut b = Board::new();
-        let mut seen: Vec<usize> = (0..3)
+        let mut seen: Vec<usize> = (0..MOUSE_TAB)
             .flat_map(|t| {
                 b.tab = t;
                 b.choices().collect::<Vec<_>>()
             })
             .collect();
         seen.sort_unstable();
+        seen.dedup();
         assert_eq!(seen, (0..ACTIONS.len()).collect::<Vec<_>>());
     }
 
     #[test]
     fn arrows_reach_everything() {
         with(|b, k| {
-            b.picked = Some(Bind::R);
-            for tab in 0..TABS.len() {
-                b.tab = tab;
+            for (tab, picked) in (0..TABS.len()).flat_map(|t| [(t, None), (t, Some(Bind::R))]) {
+                (b.tab, b.picked) = (tab, picked);
                 let all: Vec<Act> = b
                     .boxes(k)
                     .iter()
@@ -1845,7 +1993,7 @@ mod tests {
                     next += 1;
                 }
                 let missing: Vec<&Act> = all.iter().filter(|a| !seen.contains(a)).collect();
-                assert!(missing.is_empty(), "tab {tab}: {missing:?}");
+                assert!(missing.is_empty(), "tab {tab}, {picked:?}: {missing:?}");
             }
             (b.tab, b.focus) = (0, Act::Key(Bind::W));
             b.go(k, 1.0, 0.0);
@@ -2083,6 +2231,66 @@ mod tests {
     }
 
     #[test]
+    fn flying_tab() {
+        with(|b, k| {
+            let sub = |b: &Board, k: &Keys<'_>, key: Bind| b.boxes(k).into_iter().find(|x| x.act == Some(Act::Key(key))).unwrap().sub;
+            let says = |b: &Board, k: &Keys<'_>, text: &str| b.boxes(k).iter().any(|x| x.label == text);
+            click_on(b, k, Act::Key(Bind::G));
+            assert_eq!(sub(b, k, Bind::W), "Forward");
+            // It opens with its options, whatever key was picked.
+            click_on(b, k, Act::Tab(FLY_TAB));
+            for (key, what) in [
+                (Bind::W, "Power +"),
+                (Bind::A, "Turn L"),
+                (Bind::Numpad8, "Nose dn"),
+                (Bind::Numpad6, "Roll R"),
+                (Bind::G, "Gear"),
+                (Bind::RShift, "Mouse fly"),
+                (Bind::Lmb, "Shoot"),
+                (Bind::F, "Get out"),
+                (Bind::C, "Behind"),
+                (Bind::H, ""),
+                (Bind::X, ""),
+            ] {
+                assert_eq!(sub(b, k, key), what, "{key:?}");
+            }
+            for (i, s) in SWITCHES.iter().enumerate() {
+                let was = s.is_on(*k.flight);
+                assert_eq!(was, s.name == "Smooth keys", "{}", s.name);
+                assert_eq!(click_on(b, k, Act::Fly(i)), Then::Changed);
+                assert_eq!(s.is_on(*k.flight), !was);
+            }
+            assert!(says(b, k, "The mouse is the stick. Hold Shift to look around."));
+            let tip = "Plane: hold W, then Numpad 5 to take off. Helicopter: W goes up, Numpad 8 goes forward.";
+            assert!(says(b, k, tip));
+            assert!(says(b, k, "Push the mouse forward to climb."));
+            for name in ["Fast", "Slow", "Normal"] {
+                assert_eq!(click_on(b, k, Act::FlySpeed), Then::Changed);
+                assert!(says(b, k, &format!("Mouse speed: {name}")));
+            }
+            k.binds.fly_mouse = Bind::None;
+            assert!(says(b, k, "The mouse is the stick."));
+            // A key takes their place until they are asked for again.
+            click_on(b, k, Act::Key(Bind::G));
+            assert_eq!(
+                names(b, k),
+                ["Switch shoulder", "Set off explosives", "Door hit, bike kick", "Landing gear"]
+            );
+            assert!(!says(b, k, "Smooth keys"));
+            click_on(b, k, Act::FlyOptions);
+            assert!(says(b, k, "Smooth keys") && b.picked.is_none());
+            assert_eq!(b.enter(k), Then::Changed);
+            // Looking for the new key of something on this tab goes on with that.
+            click_on(b, k, Act::Tab(0));
+            click_on(b, k, Act::Key(Bind::Space));
+            click_on(b, k, Act::Change(action("Jump")));
+            click_on(b, k, Act::Tab(FLY_TAB));
+            assert_eq!(click_on(b, k, Act::Key(Bind::J)), Then::Changed);
+            assert_eq!((k.binds.jump, b.picked), (Bind::J, Some(Bind::J)));
+        });
+    }
+
+    #[test]
     fn themes_are_readable() {
         let light = |c: u32| {
             let f = |s: u32| {
@@ -2129,6 +2337,10 @@ mod tests {
             b.cancel();
             click_on(b, k, Act::Tab(1));
             click_on(b, k, Act::Key(Bind::Q));
+            out.push(spec(b, k));
+            click_on(b, k, Act::Tab(FLY_TAB));
+            out.push(spec(b, k));
+            click_on(b, k, Act::Key(Bind::G));
             out.push(spec(b, k));
             click_on(b, k, Act::Tab(MOUSE_TAB));
             out.push(spec(b, k));

@@ -5,6 +5,8 @@
 First public release.
 
 - GTA V style keys on foot, in vehicles, on the phone and in menus, checked against GTA VI's own control list.
+- Planes and helicopters have GTA V's flying keys and a page of their own, with help: smooth keys, steady flight (level and at
+  its height when you let go), and flying with the mouse.
 - A menu in its own window (Ctrl + K) that shows the whole keyboard and changes every key, with mouse settings, six themes
   and a hotkey you pick yourself.
 - Optional keystrokes: your keys in a corner of the game, for videos.

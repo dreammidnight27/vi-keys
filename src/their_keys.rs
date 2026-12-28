@@ -691,7 +691,7 @@ mod tests {
             in_script("Chaos Trainer", "vh.hotkey(\"NUMPAD5\", f)"),
         ]
         .concat();
-        assert_eq!(told(&all), "Spotify Radio (M, Ctrl + V), Chaos Trainer (Num5)");
+        assert_eq!(told(&all), "Spotify Radio (M, Ctrl + V), Chaos Trainer (Numpad 5)");
         assert_eq!(told(&[]), "");
         assert_eq!(each_once(all.iter().chain(&all)).len(), 3);
     }

@@ -963,18 +963,26 @@ pub struct KeyBindings {
     pub veh_cinematic: Bind,
     pub veh_indicator_left: Bind,
     pub veh_indicator_right: Bind,
-    /// The left stick's up and down in a vehicle: leaning on bikes, the nose of aircraft.
+    /// The left stick's up and down: stoppies and wheelies on bikes.
     pub veh_lean_forward: Bind,
     pub veh_lean_back: Bind,
-    pub veh_nose_down: Bind,
-    pub veh_nose_up: Bind,
-    pub veh_roll_left: Bind,
-    pub veh_roll_right: Bind,
     /// Hide from the cops (hold Xbox B).
     pub veh_duck: Bind,
-    /// Aircraft rudder (Xbox X / B in GTA VI, the bumpers in GTA V).
-    pub veh_yaw_left: Bind,
-    pub veh_yaw_right: Bind,
+    // Planes and helicopters. Shooting, the radio and looking behind are the vehicle keys above.
+    /// The throttle; helicopters go up and down with it.
+    pub fly_up: Bind,
+    pub fly_down: Bind,
+    /// The rudder (Xbox X / B in GTA VI, the bumpers in GTA V).
+    pub fly_left: Bind,
+    pub fly_right: Bind,
+    /// The left stick.
+    pub fly_nose_down: Bind,
+    pub fly_nose_up: Bind,
+    pub fly_roll_left: Bind,
+    pub fly_roll_right: Bind,
+    pub fly_gear: Bind,
+    /// While it is held the mouse flies instead of looking around, or the other way round.
+    pub fly_mouse: Bind,
     // Global & Phone
     pub pause: Bind,
     pub map: Bind,
@@ -1048,13 +1056,17 @@ impl KeyBindings {
                 veh_indicator_right: Bind::Period,
                 veh_lean_forward: Bind::Shift,
                 veh_lean_back: Bind::Ctrl,
-                veh_nose_down: Bind::Numpad8,
-                veh_nose_up: Bind::Numpad5,
-                veh_roll_left: Bind::Numpad4,
-                veh_roll_right: Bind::Numpad6,
                 veh_duck: Bind::None,
-                veh_yaw_left: Bind::None,
-                veh_yaw_right: Bind::None,
+                fly_up: Bind::W,
+                fly_down: Bind::S,
+                fly_left: Bind::A,
+                fly_right: Bind::D,
+                fly_nose_down: Bind::Numpad8,
+                fly_nose_up: Bind::Numpad5,
+                fly_roll_left: Bind::Numpad4,
+                fly_roll_right: Bind::Numpad6,
+                fly_gear: Bind::G,
+                fly_mouse: Bind::Shift,
                 pause: Bind::Esc,
                 map: Bind::M,
                 camera_switch: Bind::M,
@@ -1114,10 +1126,11 @@ impl KeyBindings {
                 veh_look_behind: Bind::Numpad0,
                 veh_lean_forward: Bind::None,
                 veh_lean_back: Bind::None,
-                veh_nose_down: Bind::None,
-                veh_nose_up: Bind::None,
-                veh_roll_left: Bind::None,
-                veh_roll_right: Bind::None,
+                fly_up: Bind::Up,
+                fly_down: Bind::Down,
+                fly_left: Bind::Left,
+                fly_right: Bind::Right,
+                fly_mouse: Bind::RShift,
                 phone_up: Bind::None,
                 phone_down: Bind::None,
                 phone_left: Bind::None,
@@ -1187,10 +1200,6 @@ impl KeyBindings {
         load!("bind_veh_indicator_right", veh_indicator_right);
         load!("bind_veh_lean_forward", veh_lean_forward);
         load!("bind_veh_lean_back", veh_lean_back);
-        load!("bind_veh_nose_down", veh_nose_down);
-        load!("bind_veh_nose_up", veh_nose_up);
-        load!("bind_veh_roll_left", veh_roll_left);
-        load!("bind_veh_roll_right", veh_roll_right);
         // Global & Phone
         load!("bind_pause", pause);
         load!("bind_map", map);
@@ -1212,14 +1221,36 @@ impl KeyBindings {
         load!("bind_menu_rstick", menu_rstick);
         load!("bind_character_wheel", character_wheel);
         load!("bind_veh_duck", veh_duck);
-        load!("bind_veh_yaw_left", veh_yaw_left);
-        load!("bind_veh_yaw_right", veh_yaw_right);
+        // Flying. These were vehicle keys before aircraft had keys of their own: the old names count
+        // unless there is a new one, and unless they only say what was the default.
+        load!("bind_veh_nose_down", fly_nose_down);
+        load!("bind_veh_nose_up", fly_nose_up);
+        load!("bind_veh_roll_left", fly_roll_left);
+        load!("bind_veh_roll_right", fly_roll_right);
+        for (old, was, field) in [
+            ("bind_veh_yaw_left", Bind::Numpad7, &mut self.fly_left),
+            ("bind_veh_yaw_right", Bind::Numpad9, &mut self.fly_right),
+        ] {
+            if let Some(b) = get(old).and_then(Bind::parse).filter(|&b| b != was) {
+                *field = b;
+            }
+        }
+        load!("bind_fly_up", fly_up);
+        load!("bind_fly_down", fly_down);
+        load!("bind_fly_left", fly_left);
+        load!("bind_fly_right", fly_right);
+        load!("bind_fly_nose_down", fly_nose_down);
+        load!("bind_fly_nose_up", fly_nose_up);
+        load!("bind_fly_roll_left", fly_roll_left);
+        load!("bind_fly_roll_right", fly_roll_right);
+        load!("bind_fly_gear", fly_gear);
+        load!("bind_fly_mouse", fly_mouse);
         load!("bind_detonate", detonate);
         load!("bind_partner_menu", partner_menu);
         load!("bind_objective", objective);
     }
 
-    pub(crate) fn all_binds(&self) -> [Bind; 73] {
+    pub(crate) fn all_binds(&self) -> [Bind; 77] {
         [
             self.move_forward,
             self.move_back,
@@ -1262,10 +1293,6 @@ impl KeyBindings {
             self.veh_indicator_right,
             self.veh_lean_forward,
             self.veh_lean_back,
-            self.veh_nose_down,
-            self.veh_nose_up,
-            self.veh_roll_left,
-            self.veh_roll_right,
             self.pause,
             self.map,
             self.camera_switch,
@@ -1285,8 +1312,16 @@ impl KeyBindings {
             self.menu_lstick,
             self.menu_rstick,
             self.veh_duck,
-            self.veh_yaw_left,
-            self.veh_yaw_right,
+            self.fly_up,
+            self.fly_down,
+            self.fly_left,
+            self.fly_right,
+            self.fly_nose_down,
+            self.fly_nose_up,
+            self.fly_roll_left,
+            self.fly_roll_right,
+            self.fly_gear,
+            self.fly_mouse,
             self.detonate,
             self.partner_menu,
             self.objective,
@@ -1342,8 +1377,75 @@ fn weapon_group(id: u32, group: u32) -> HandWeapon {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum PlayContext {
     Menu,
-    OnFoot { armed: bool, scoped: bool },
-    Vehicle { is_driver: bool, vehicle_kind: u8 },
+    OnFoot {
+        armed: bool,
+        scoped: bool,
+    },
+    /// `vehicle_kind` is the game's own number, a place in [`VEHICLE_KINDS`].
+    Vehicle {
+        is_driver: bool,
+        vehicle_kind: u8,
+    },
+}
+
+/// The game's kinds of vehicles (its `VehicleType`), for the log. 255: none.
+const VEHICLE_KINDS: [&str; 15] = [
+    "car",
+    "plane",
+    "quad bike",
+    "draft",
+    "?",
+    "helicopter",
+    "blimp",
+    "motorbike",
+    "bicycle",
+    "boat",
+    "canoe",
+    "?",
+    "train",
+    "?",
+    "train cart",
+];
+const PLANE: u8 = 1;
+const QUAD_BIKE: u8 = 2;
+const HELICOPTER: u8 = 5;
+const BLIMP: u8 = 6;
+const MOTORBIKE: u8 = 7;
+const BICYCLE: u8 = 8;
+
+impl PlayContext {
+    /// At the controls of an aircraft. Its passengers have the keys of any other vehicle.
+    pub(crate) const fn flies(self) -> bool {
+        matches!(
+            self,
+            Self::Vehicle {
+                is_driver: true,
+                vehicle_kind: PLANE | HELICOPTER | BLIMP
+            }
+        )
+    }
+
+    /// Flying a helicopter: the throttle is up and down.
+    pub(crate) const fn hovers(self) -> bool {
+        matches!(
+            self,
+            Self::Vehicle {
+                is_driver: true,
+                vehicle_kind: HELICOPTER
+            }
+        )
+    }
+
+    /// Riding something that does wheelies.
+    pub(crate) const fn rides(self) -> bool {
+        matches!(
+            self,
+            Self::Vehicle {
+                is_driver: true,
+                vehicle_kind: QUAD_BIKE | MOTORBIKE | BICYCLE
+            }
+        )
+    }
 }
 
 /// What the game is currently asking for, read from its own HUD prompt list each tick.
@@ -1498,6 +1600,8 @@ struct TickPlan {
     /// Buttons to hold long enough for the game to count it as held, even if the key is tapped.
     hold: u32,
     combo: PadCombo,
+    /// The key for the mouse in aircraft is held.
+    fly_mouse: bool,
 }
 
 /// What the game has no single button for: hold one, then press the other.
@@ -1524,6 +1628,7 @@ impl TickPlan {
         tap: 0,
         hold: 0,
         combo: PadCombo::None,
+        fly_mouse: false,
     };
 
     /// Adds the buttons and triggers of `other`, whose keys were pressed in another situation: its
@@ -2123,9 +2228,11 @@ fn evaluate_aiming(b: &KeyBindings, ctx: PlayContext, prompts: PromptState, raw:
                 tap,
                 hold,
                 combo,
+                ..Default::default()
             }
         }
         PlayContext::Vehicle { is_driver, .. } => {
+            let flies = ctx.flies();
             let mut pad_buttons = 0u32;
             // While the phone is up, Esc and the aim key close it (Xbox B).
             if phone_open && (down(b.pause) || down(b.veh_aim)) {
@@ -2140,14 +2247,19 @@ fn evaluate_aiming(b: &KeyBindings, ctx: PlayContext, prompts: PromptState, raw:
                 pad_buttons |= PAD_UP;
             }
             if (down(b.veh_radio_next) || down(b.veh_radio_prev)) && !phone_open {
-                // Held, this is the radio and vehicle menu; tapped, a turn signal.
-                hold |= PAD_LEFT;
+                // Held, this is the radio and vehicle menu; tapped, a turn signal, or in aircraft
+                // the next station.
+                if flies {
+                    pad_buttons |= PAD_LEFT;
+                } else {
+                    hold |= PAD_LEFT;
+                }
             }
             if down(b.objective) && !phone_open {
                 pad_buttons |= PAD_DOWN;
             }
-            // Focus: a tap, as holding both sticks in opens mod menus.
-            if down(b.special) {
+            // Focus: a tap, as holding both sticks in opens mod menus. One of them is the landing gear.
+            if down(b.special) && !flies {
                 tap |= PAD_LS | PAD_RS;
             }
 
@@ -2180,19 +2292,60 @@ fn evaluate_aiming(b: &KeyBindings, ctx: PlayContext, prompts: PromptState, raw:
                 pad_buttons |= PAD_B;
             }
 
+            let axis = |plus: Bind, minus: Bind| f32::from(u8::from(down(plus))) - f32::from(u8::from(down(minus)));
+            if flies {
+                if down(b.veh_shoot) && !phone_open {
+                    pad_buttons |= PAD_RB;
+                }
+                if down(b.veh_aim) && !phone_open {
+                    tap |= PAD_LB;
+                }
+                if down(b.veh_weapon_cycle) {
+                    hold |= PAD_LB;
+                }
+                if down(b.enter_vehicle) {
+                    pad_buttons |= PAD_Y;
+                }
+                // Xbox A does nothing in the air, but the game may ask for it.
+                if down(b.veh_handbrake) {
+                    pad_buttons |= PAD_A;
+                }
+                // The rudder. The phone has these buttons while it is up: B would put it away.
+                if down(b.fly_left) && !phone_open {
+                    pad_buttons |= PAD_X;
+                }
+                if down(b.fly_right) && !phone_open {
+                    pad_buttons |= PAD_B;
+                }
+                if down(b.fly_gear) {
+                    tap |= PAD_LS;
+                }
+                if down(b.veh_look_behind) || down(b.look_behind) {
+                    pad_buttons |= PAD_RS;
+                }
+                if down(b.veh_cinematic) {
+                    combo = PadCombo::Cinematic;
+                }
+                return TickPlan {
+                    actions,
+                    pad_buttons,
+                    stick_x: axis(b.fly_roll_right, b.fly_roll_left),
+                    stick_y: Some(axis(b.fly_nose_down, b.fly_nose_up)),
+                    right_trigger: down(b.fly_up),
+                    left_trigger: down(b.fly_down),
+                    tap,
+                    hold,
+                    combo,
+                    fly_mouse: down(b.fly_mouse),
+                };
+            }
+
             // Vehicle throttle/brake and steering. Both pedals at once spin the wheels, as in GTA V.
             let mut left_trigger = is_driver && down(b.veh_brake);
             let mut right_trigger = is_driver && down(b.veh_accel);
-            let axis = |plus: bool, minus: bool| f32::from(u8::from(plus)) - f32::from(u8::from(minus));
-            let steer_x = axis(
-                down(b.veh_steer_right) || down(b.veh_roll_right),
-                down(b.veh_steer_left) || down(b.veh_roll_left),
-            );
-            // Wheelies and stoppies on bikes, the nose of aircraft.
-            let lean = axis(
-                down(b.veh_lean_forward) || down(b.veh_nose_down),
-                down(b.veh_lean_back) || down(b.veh_nose_up),
-            );
+            let steer_x = axis(b.veh_steer_right, b.veh_steer_left);
+            // Wheelies and stoppies.
+            let lean = axis(b.veh_lean_forward, b.veh_lean_back);
 
             // RB fires in vehicles: the triggers drive. A passenger's are free, and aim and fire.
             if down(b.veh_shoot) && !phone_open {
@@ -2225,12 +2378,9 @@ fn evaluate_aiming(b: &KeyBindings, ctx: PlayContext, prompts: PromptState, raw:
             if down(b.veh_weapon_cycle) {
                 hold |= PAD_LB;
             }
-            // A door in the face, or a kick from a bike. In aircraft X and B are the rudder.
-            if down(b.veh_melee) || down(b.veh_yaw_left) {
+            // A door in the face, or a kick from a bike.
+            if down(b.veh_melee) {
                 pad_buttons |= PAD_X;
-            }
-            if down(b.veh_yaw_right) {
-                pad_buttons |= PAD_B;
             }
             if down(b.veh_duck) {
                 hold |= PAD_B;
@@ -2269,6 +2419,7 @@ fn evaluate_aiming(b: &KeyBindings, ctx: PlayContext, prompts: PromptState, raw:
                 tap,
                 hold,
                 combo,
+                ..Default::default()
             }
         }
     }
@@ -2279,6 +2430,7 @@ impl PlayContext {
         match self {
             Self::Menu => Place::Menu,
             Self::OnFoot { .. } => Place::Foot,
+            _ if self.flies() => Place::Pilot,
             Self::Vehicle { is_driver: true, .. } => Place::Driver,
             Self::Vehicle { is_driver: false, .. } => Place::Passenger,
         }
@@ -2309,15 +2461,28 @@ fn job(b: &KeyBindings, place: Place, now: u8, vk: u8) -> (Kind, u8) {
                 b.veh_steer_right,
                 b.veh_lean_forward,
                 b.veh_lean_back,
-                b.veh_nose_up,
-                b.veh_nose_down,
-                b.veh_roll_left,
-                b.veh_roll_right,
                 b.veh_look_behind,
                 b.look_behind,
                 b.sprint,
             ]),
             on(&[b.veh_shoot]) || place == Place::Passenger && on(&[b.veh_aim]),
+            WITH_PHONE,
+        ),
+        Place::Pilot => (
+            on(&[
+                b.fly_up,
+                b.fly_down,
+                b.fly_left,
+                b.fly_right,
+                b.fly_nose_down,
+                b.fly_nose_up,
+                b.fly_roll_left,
+                b.fly_roll_right,
+                b.fly_mouse,
+                b.veh_look_behind,
+                b.look_behind,
+            ]),
+            on(&[b.veh_shoot]),
             WITH_PHONE,
         ),
     };
@@ -2455,8 +2620,8 @@ impl Player {
             Place::Menu => PlayContext::Menu,
             Place::Foot => self.foot,
             place => PlayContext::Vehicle {
-                is_driver: place == Place::Driver,
-                vehicle_kind: 0,
+                is_driver: place != Place::Passenger,
+                vehicle_kind: if place == Place::Pilot { PLANE } else { 0 },
             },
         };
         let with = |bit: u8| home.more() & bit != 0;
@@ -2552,12 +2717,13 @@ fn see_keys(keys: [u64; 4]) {
     LOOKS.fetch_add(1, Ordering::Relaxed);
 }
 
-/// Logs each kind of vehicle once: which number is a car, a bike or a plane isn't known yet.
+/// Logs each kind of vehicle once.
 fn note_vehicle(kind: u8) {
     static SEEN: [core::sync::atomic::AtomicU64; 4] = [const { core::sync::atomic::AtomicU64::new(0) }; 4];
     let bit = 1 << (kind & 63);
     if SEEN[usize::from(kind >> 6)].fetch_or(bit, Ordering::Relaxed) & bit == 0 {
-        viper::log!("kbm            vehicle type {kind}");
+        let name = VEHICLE_KINDS.get(usize::from(kind)).unwrap_or(&"?");
+        viper::log!("kbm            vehicle type {kind} ({name})");
     }
 }
 
@@ -2581,6 +2747,14 @@ pub(crate) fn apply_mouse(mouse: &MouseConfig) {
     let _ = mouse;
 }
 
+/// Applies the settings for flying.
+pub(crate) fn apply_flight(set: &crate::fly::Flight) {
+    #[cfg(all(target_os = "windows", target_arch = "x86_64"))]
+    runtime::apply_flight(set);
+    #[cfg(not(all(target_os = "windows", target_arch = "x86_64")))]
+    let _ = set;
+}
+
 /// How long the game wants a button held before it counts as held (the `hold_ms` setting).
 static HOLD_SETTING: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(HOLD_MS as u32);
 
@@ -2594,7 +2768,7 @@ static TRACE: AtomicBool = AtomicBool::new(false);
 /// Actions the log already said the game doesn't have active.
 static DEAD_LOGGED: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
 static KBM_ACTIVE: AtomicBool = AtomicBool::new(false);
-static CURRENT_CTX: AtomicU8 = AtomicU8::new(0);
+static CURRENT_CTX: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);
 static CURRENT_PROMPTS: AtomicU8 = AtomicU8::new(0);
 
 pub(crate) fn set_active_bindings(bindings: KeyBindings) {
@@ -2618,8 +2792,9 @@ pub(crate) fn active_bindings() -> KeyBindings {
     }
 }
 
-#[cfg(all(target_os = "windows", target_arch = "x86_64"))]
-fn encode_ctx(ctx: PlayContext) -> u8 {
+/// The context in one number: what it is, and above that the kind of vehicle.
+#[cfg(any(test, all(target_os = "windows", target_arch = "x86_64")))]
+fn encode_ctx(ctx: PlayContext) -> u32 {
     match ctx {
         PlayContext::Menu => 0,
         PlayContext::OnFoot { armed: false, .. } => 1,
@@ -2628,13 +2803,12 @@ fn encode_ctx(ctx: PlayContext) -> u8 {
             scoped: false,
         } => 2,
         PlayContext::OnFoot { armed: true, scoped: true } => 3,
-        PlayContext::Vehicle { is_driver: false, .. } => 4,
-        PlayContext::Vehicle { is_driver: true, .. } => 5,
+        PlayContext::Vehicle { is_driver, vehicle_kind } => (4 + u32::from(is_driver)) | (u32::from(vehicle_kind) << 8),
     }
 }
 
-fn decode_ctx(v: u8) -> PlayContext {
-    match v {
+fn decode_ctx(v: u32) -> PlayContext {
+    match v & 0xFF {
         1 => PlayContext::OnFoot {
             armed: false,
             scoped: false,
@@ -2644,13 +2818,9 @@ fn decode_ctx(v: u8) -> PlayContext {
             scoped: false,
         },
         3 => PlayContext::OnFoot { armed: true, scoped: true },
-        4 => PlayContext::Vehicle {
-            is_driver: false,
-            vehicle_kind: 0,
-        },
-        5 => PlayContext::Vehicle {
-            is_driver: true,
-            vehicle_kind: 0,
+        is @ (4 | 5) => PlayContext::Vehicle {
+            is_driver: is == 5,
+            vehicle_kind: (v >> 8) as u8,
         },
         _ => PlayContext::Menu,
     }
@@ -2678,6 +2848,7 @@ pub(crate) fn trace_enabled() -> bool {
 #[cfg(all(target_os = "windows", target_arch = "x86_64"))]
 pub(crate) mod runtime {
     use super::*;
+    use crate::fly;
     use crate::input::{gate, has, put, Around, Clock, Gate, Keys, Messages};
     use crate::key_check::{self, Watch};
     use crate::others::{self, Beside, Hotkeys, Menu};
@@ -2697,9 +2868,9 @@ pub(crate) mod runtime {
     static PREV_MASK: AtomicU64 = AtomicU64::new(0);
     /// Cached live `action + 0xD0` state pointers for each `SemAction` (0 when inactive).
     static STATE_PTRS: [AtomicUsize; ACTION_COUNT] = [const { AtomicUsize::new(0) }; ACTION_COUNT];
-    /// Compact flags packed for `write_left_trigger` / `write_right_trigger` / `write_left_stick`.
-    /// bit 0: veh_accel, bit 1: veh_brake, bit 2: has_stick_y, bit 3: in_gameplay.
-    static TICK_FLAGS: AtomicU32 = AtomicU32::new(0);
+    /// The mouse moves the camera, and the player aims with it.
+    static PLAYING: AtomicBool = AtomicBool::new(false);
+    static AIMING: AtomicBool = AtomicBool::new(false);
     static TICK_PAD_BUTTONS: AtomicU32 = AtomicU32::new(0);
     /// Button writes since the last K&M tick. The tick does not run on every screen (e.g. the
     /// title / profile screen), and then the keyboard fallback's buttons must pass through, or
@@ -2708,6 +2879,8 @@ pub(crate) mod runtime {
     const STALE_WRITES: u32 = 16 * 30;
     static TICK_STICK_X: AtomicU32 = AtomicU32::new(0);
     static TICK_STICK_Y: AtomicU32 = AtomicU32::new(0);
+    static TICK_LEFT_TRIGGER: AtomicU32 = AtomicU32::new(0);
+    static TICK_RIGHT_TRIGGER: AtomicU32 = AtomicU32::new(0);
 
     // Chained WndProc to capture WM_MOUSEWHEEL detents.
     static WHEEL_ACCUM: AtomicI32 = AtomicI32::new(0);
@@ -2731,6 +2904,7 @@ pub(crate) mod runtime {
         check: Watch,
         hotkeys: Hotkeys,
         beside: Beside,
+        pilot: fly::Pilot,
     }
     struct SyncTick(UnsafeCell<Tick>);
     unsafe impl Sync for SyncTick {}
@@ -2743,7 +2917,10 @@ pub(crate) mod runtime {
         check: Watch::new(),
         hotkeys: Hotkeys::new(),
         beside: Beside::new(),
+        pilot: fly::Pilot::new(),
     }));
+    /// The settings for flying, as one number.
+    static FLIGHT: AtomicU32 = AtomicU32::new(0);
 
     /// A launcher's copy of a key may come this much later than the key.
     const COPY_LATE_MS: u64 = 200;
@@ -2795,7 +2972,9 @@ pub(crate) mod runtime {
     static MOUSE_DY: AtomicI32 = AtomicI32::new(0);
     /// The cursor is clipped to the game window and hidden.
     static MOUSE_CAPTURING: AtomicBool = AtomicBool::new(false);
-    static LAST_QPC: AtomicU64 = AtomicU64::new(0);
+    /// When [`frame_dt`] was asked last, for the mouse and for flying.
+    static LOOKED_AT: AtomicU64 = AtomicU64::new(0);
+    static FLOWN_AT: AtomicU64 = AtomicU64::new(0);
 
     // Diagnostics for `trace = true`: where mouse movement ends up, summed over ~2 s.
     static STAT_SUMX: AtomicI32 = AtomicI32::new(0);
@@ -3114,7 +3293,7 @@ pub(crate) mod runtime {
         if !SEEN_RAW.swap(true, Ordering::Relaxed) {
             viper::log!("kbm mouse      first raw mouse movement received ({dx},{dy})");
         }
-        if (TICK_FLAGS.load(Ordering::Relaxed) & 8) != 0 || OWN_MENU.load(Ordering::Relaxed) {
+        if PLAYING.load(Ordering::Relaxed) || OWN_MENU.load(Ordering::Relaxed) {
             add_mouse(dx, dy);
             note_kbm_active();
         } else {
@@ -3122,8 +3301,8 @@ pub(crate) mod runtime {
         }
     }
 
-    /// Seconds since the previous call (the frame time), clamped to something sane.
-    fn frame_dt() -> f32 {
+    /// Seconds since the previous call with this `last` (the frame time).
+    fn frame_dt(last: &AtomicU64) -> f32 {
         const FALLBACK: f32 = 1.0 / 60.0;
         let (qpc, freq) = (P_QPC.load(Ordering::Acquire), QPC_FREQ.load(Ordering::Acquire));
         if qpc == 0 || freq == 0 {
@@ -3135,12 +3314,20 @@ pub(crate) mod runtime {
             let f: unsafe extern "system" fn(*mut i64) -> i32 = core::mem::transmute(qpc);
             f(&mut now);
         }
-        let last = LAST_QPC.swap(now as u64, Ordering::Relaxed);
+        let last = last.swap(now as u64, Ordering::Relaxed);
         if last == 0 || now as u64 <= last {
             return FALLBACK;
         }
-        let dt = (now as u64 - last) as f32 / freq as f32;
-        dt.clamp(0.002, 0.1)
+        (now as u64 - last) as f32 / freq as f32
+    }
+
+    /// How far the mouse moved since the last time.
+    fn take_mouse() -> [i32; 2] {
+        let by = [&MOUSE_DX, &MOUSE_DY].map(|v| v.swap(0, Ordering::Relaxed));
+        if by[0].unsigned_abs() + by[1].unsigned_abs() >= 3 {
+            MOUSE_MOVED_MS.store(viper::__private::rt::sys::now_ms(), Ordering::Relaxed);
+        }
+        by
     }
 
     /// Turns one frame of mouse movement into right-stick values (`-1.0..=1.0`). The stick sets a
@@ -3153,7 +3340,7 @@ pub(crate) mod runtime {
         STAT_SUMX.fetch_add(dx, Ordering::Relaxed);
         STAT_SUMY.fetch_add(dy, Ordering::Relaxed);
         STAT_MAXD.fetch_max(dx.unsigned_abs().max(dy.unsigned_abs()), Ordering::Relaxed);
-        let aiming = (TICK_FLAGS.load(Ordering::Relaxed) & 2) != 0;
+        let aiming = AIMING.load(Ordering::Relaxed);
         let cap = if aiming { mf(&MOUSE_AIM_OVERDRIVE) } else { 1.0 };
         let shape = |v: f32| {
             let m = fabs(v);
@@ -3216,11 +3403,7 @@ pub(crate) mod runtime {
                     // Fallback for when WM_INPUT never reaches us: read how far the cursor
                     // moved from the window centre, then put it back (classic mouse-look).
                     let (g, s) = (P_GET_CURSOR_POS.load(Ordering::Acquire), P_SET_CURSOR_POS.load(Ordering::Acquire));
-                    if POLL_FALLBACK
-                        && g != 0
-                        && s != 0
-                        && ((TICK_FLAGS.load(Ordering::Relaxed) & 8) != 0 || OWN_MENU.load(Ordering::Relaxed))
-                    {
+                    if POLL_FALLBACK && g != 0 && s != 0 && (PLAYING.load(Ordering::Relaxed) || OWN_MENU.load(Ordering::Relaxed)) {
                         let get: unsafe extern "system" fn(*mut Point) -> i32 = core::mem::transmute(g);
                         let set: unsafe extern "system" fn(i32, i32) -> i32 = core::mem::transmute(s);
                         let (cx, cy) = ((screen.left + screen.right) / 2, (screen.top + screen.bottom) / 2);
@@ -3284,15 +3467,6 @@ pub(crate) mod runtime {
             b
         } else {
             a
-        }
-    }
-
-    #[inline]
-    fn digital_trigger(raw: f32, pressed: bool) -> f32 {
-        if pressed {
-            1.0
-        } else {
-            raw
         }
     }
 
@@ -3546,11 +3720,7 @@ pub(crate) mod runtime {
     /// Reports one tick's decision to the test block (only with the hook on).
     fn test_report(ctx: PlayContext, raw: &InputState, plan: &TickPlan, focused: bool) {
         let b = &TEST_BLOCK;
-        let kind = match ctx {
-            PlayContext::Vehicle { vehicle_kind, .. } => u32::from(vehicle_kind),
-            _ => 0,
-        };
-        b.ctx.store(u32::from(encode_ctx(ctx)) | (kind << 8), Ordering::Relaxed);
+        b.ctx.store(encode_ctx(ctx), Ordering::Relaxed);
         b.actions.store(plan.actions, Ordering::Relaxed);
         b.pad_buttons.store(plan.pad_buttons, Ordering::Relaxed);
         use crate::test_input::*;
@@ -3795,14 +3965,15 @@ pub(crate) mod runtime {
         state
     }
 
-    unsafe fn read_play_context(base: usize) -> PlayContext {
+    /// What the player is doing, and where the aircraft is if that is flying one.
+    unsafe fn read_play_context(base: usize) -> (PlayContext, Option<fly::Pose>) {
         let player = ((base + LOCAL_PLAYER) as *const *const u8).read();
         if player.is_null() {
-            return PlayContext::Menu;
+            return (PlayContext::Menu, None);
         }
         let gameplay_pad: unsafe extern "system" fn(*const u8, u8) -> *const u8 = core::mem::transmute(base + GAMEPLAY_PAD_OF_PED);
         if gameplay_pad(player, 1) as usize != base + PAD_ONE {
-            return PlayContext::Menu;
+            return (PlayContext::Menu, None);
         }
         let vehicle_of: unsafe extern "system" fn(u32) -> *const u8 = core::mem::transmute(base + VEHICLE_OF_PED);
         let player_id = player.add(0x9C).cast::<u32>().read_unaligned();
@@ -3812,11 +3983,30 @@ pub(crate) mod runtime {
             let veh_id = vehicle.add(0x9C).cast::<u32>().read_unaligned();
             let is_driver = driver_of(veh_id) == player;
             let vehicle_kind = vehicle.add(0xFA).read();
-            return PlayContext::Vehicle { is_driver, vehicle_kind };
+            let ctx = PlayContext::Vehicle { is_driver, vehicle_kind };
+            return (ctx, ctx.flies().then(|| pose_of(vehicle, veh_id, vehicle_kind)));
         }
         let armed = ped_is_armed(base, player);
         let scoped = scope_active(base);
-        PlayContext::OnFoot { armed, scoped }
+        (PlayContext::OnFoot { armed, scoped }, None)
+    }
+
+    unsafe fn pose_of(aircraft: *const u8, id: u32, kind: u8) -> fly::Pose {
+        use viper::__private::rt::engine;
+        let [right, forward, up] = engine::basis(aircraft as usize);
+        let at = engine::position(aircraft as usize);
+        fly::Pose {
+            id,
+            craft: match kind {
+                HELICOPTER => fly::Craft::Helicopter,
+                BLIMP => fly::Craft::Blimp,
+                _ => fly::Craft::Plane,
+            },
+            wing: right.z,
+            nose: forward.z,
+            roof: up.z,
+            at: [at.x, at.y, at.z],
+        }
     }
 
     /// The device we act as, because the launcher reports no controller at all (0: it does).
@@ -3857,14 +4047,25 @@ pub(crate) mod runtime {
         true
     }
 
+    /// Where the left stick and the triggers are until the next tick.
+    fn move_stick(stick: fly::Stick) {
+        for (at, v) in [
+            (&TICK_STICK_X, stick.x),
+            (&TICK_STICK_Y, stick.y),
+            (&TICK_RIGHT_TRIGGER, stick.up),
+            (&TICK_LEFT_TRIGGER, stick.down),
+        ] {
+            at.store(v.to_bits(), Ordering::Release);
+        }
+    }
+
     /// Nothing from the keyboard reaches the game.
     fn let_go() {
         PREV_MASK.store(0, Ordering::Relaxed);
         CUR_MASK.store(0, Ordering::Release);
         TICK_PAD_BUTTONS.store(0, Ordering::Release);
-        TICK_STICK_X.store(0, Ordering::Relaxed);
-        TICK_STICK_Y.store(0, Ordering::Relaxed);
-        TICK_FLAGS.store(0, Ordering::Release);
+        move_stick(fly::Stick::default());
+        PLAYING.store(false, Ordering::Release);
         WRITES_SINCE_TICK.store(0, Ordering::Relaxed);
         update_mouse_capture(false);
     }
@@ -3917,6 +4118,7 @@ pub(crate) mod runtime {
             t.player.away();
             t.hotkeys.away();
             t.beside.away();
+            t.pilot.away();
             reclaim_mouse();
             see_keys([0; 4]);
             let ours = host::focused_window().is_some_and(crate::window::is_ours);
@@ -3929,7 +4131,7 @@ pub(crate) mod runtime {
             return;
         };
 
-        let ctx = read_play_context(base);
+        let (ctx, aircraft) = read_play_context(base);
         CURRENT_CTX.store(encode_ctx(ctx), Ordering::Relaxed);
         if let PlayContext::Vehicle { vehicle_kind, .. } = ctx {
             note_vehicle(vehicle_kind);
@@ -4058,6 +4260,7 @@ pub(crate) mod runtime {
                 PlayContext::Menu => 0,
                 _ if prompts.phone() => 5,
                 PlayContext::OnFoot { armed, .. } => 1 + usize::from(armed),
+                _ if ctx.flies() => 6,
                 PlayContext::Vehicle { is_driver, .. } => {
                     if is_driver {
                         3
@@ -4080,16 +4283,46 @@ pub(crate) mod runtime {
             t.check.tick(situation, acting, sent, now);
         }
 
+        let full = |on: bool| f32::from(u8::from(on));
+        let keys = fly::Stick {
+            x: plan.stick_x,
+            y: plan.stick_y.unwrap_or(0.0),
+            up: full(plan.right_trigger),
+            down: full(plan.left_trigger),
+        };
+        let stick = match aircraft.filter(|_| !in_a_menu) {
+            Some(pose) => {
+                let set = fly::Flight::decode(FLIGHT.load(Ordering::Relaxed));
+                // The weapons and the vehicle menu are chosen with the mouse, not flown with.
+                let choosing = plan.pad_buttons & (PAD_LB | PAD_LEFT) != 0;
+                let want = fly::Want {
+                    roll: keys.x,
+                    nose: keys.y,
+                    turn: match prompts.phone() {
+                        true => 0.0,
+                        false => full(plan.pad_buttons & PAD_B != 0) - full(plan.pad_buttons & PAD_X != 0),
+                    },
+                    up: plan.right_trigger,
+                    down: plan.left_trigger,
+                    mouse: (set.mouse != plan.fly_mouse && !choosing).then(|| take_mouse().map(|v| v as f32)),
+                    busy: !is_kbm_active() || choosing || plan.pad_buttons & (PAD_UP | PAD_DOWN | PAD_RIGHT) != 0,
+                };
+                t.pilot.step(&set, &want, Some(&pose), frame_dt(&FLOWN_AT))
+            }
+            None => {
+                t.pilot.away();
+                keys
+            }
+        };
+        move_stick(stick);
+
         let in_gameplay = ctx != PlayContext::Menu && theirs.is_none() && !beside;
-        let flags = u32::from(plan.right_trigger)
-            | (u32::from(plan.left_trigger) << 1)
-            | (u32::from(plan.stick_y.is_some()) << 2)
-            | (u32::from(in_gameplay) << 3);
         TICK_PAD_BUTTONS.store(plan.pad_buttons, Ordering::Release);
         WRITES_SINCE_TICK.store(0, Ordering::Relaxed);
-        TICK_STICK_X.store(plan.stick_x.to_bits(), Ordering::Relaxed);
-        TICK_STICK_Y.store(plan.stick_y.unwrap_or(0.0).to_bits(), Ordering::Relaxed);
-        TICK_FLAGS.store(flags, Ordering::Release);
+        // A driver's left trigger is the brake.
+        let aiming = plan.left_trigger && matches!(ctx.place(), Place::Foot | Place::Passenger);
+        AIMING.store(aiming, Ordering::Relaxed);
+        PLAYING.store(in_gameplay, Ordering::Release);
         // A menu that is worked with keys leaves the cursor hidden.
         update_mouse_capture(in_gameplay || own_menu || ctx != PlayContext::Menu && theirs == Some(Menu::Keys));
     }
@@ -4145,47 +4378,36 @@ pub(crate) mod runtime {
     const STICK_USED: f32 = 0.2;
 
     unsafe extern "system" fn write_left_trigger(device: *mut u8, axis: u32, raw: f32, deadzone: f32, limit: f32) {
-        let base = IMAGE_BASE.load(Ordering::Acquire);
-        let flags = TICK_FLAGS.load(Ordering::Acquire);
-        let owner = DEVICE_OWNER.load(Ordering::Relaxed) == device as usize;
-        let raw = if owner {
-            admit_value(LEFT_TRIGGER, raw, raw > TRIGGER_USED, false, "left trigger")
-        } else {
-            raw
-        };
-        let brake = owner && (flags & 2) != 0;
-        let write: unsafe extern "system" fn(*mut u8, u32, f32, f32, f32) = core::mem::transmute(base + WRITE_TRIGGER as usize);
-        write(device, axis, digital_trigger(raw, brake), deadzone, limit);
+        let value = trigger(device, raw, LEFT_TRIGGER, &TICK_LEFT_TRIGGER, "left trigger");
+        write_trigger(device, axis, value, deadzone, limit);
     }
 
     unsafe extern "system" fn write_right_trigger(device: *mut u8, axis: u32, raw: f32, deadzone: f32, limit: f32) {
+        let value = trigger(device, raw, RIGHT_TRIGGER, &TICK_RIGHT_TRIGGER, "right trigger");
+        write_trigger(device, axis, value, deadzone, limit);
+    }
+
+    /// How far a trigger is pulled: by the controller or by us, whichever is further.
+    fn trigger(device: *mut u8, raw: f32, slot: usize, ours: &AtomicU32, what: &str) -> f32 {
+        if DEVICE_OWNER.load(Ordering::Relaxed) != device as usize {
+            return raw;
+        }
+        further(admit_value(slot, raw, raw > TRIGGER_USED, false, what), mf(ours))
+    }
+
+    unsafe fn write_trigger(device: *mut u8, axis: u32, value: f32, deadzone: f32, limit: f32) {
         let base = IMAGE_BASE.load(Ordering::Acquire);
-        let flags = TICK_FLAGS.load(Ordering::Acquire);
-        let owner = DEVICE_OWNER.load(Ordering::Relaxed) == device as usize;
-        let raw = if owner {
-            admit_value(RIGHT_TRIGGER, raw, raw > TRIGGER_USED, false, "right trigger")
-        } else {
-            raw
-        };
-        let accel = owner && (flags & 1) != 0;
         let write: unsafe extern "system" fn(*mut u8, u32, f32, f32, f32) = core::mem::transmute(base + WRITE_TRIGGER as usize);
-        write(device, axis, digital_trigger(raw, accel), deadzone, limit);
+        write(device, axis, value, deadzone, limit);
     }
 
     unsafe extern "system" fn write_left_stick(device: *mut u8, x: f32, y: f32) {
         let base = IMAGE_BASE.load(Ordering::Acquire);
-        let flags = TICK_FLAGS.load(Ordering::Acquire);
         let (nx, ny) = if DEVICE_OWNER.load(Ordering::Relaxed) == device as usize {
-            let kx = f32::from_bits(TICK_STICK_X.load(Ordering::Relaxed));
-            // The title inverts stick Y before calling WRITE_LEFT_STICK (forward = -1.0).
-            let ky = if flags & 4 != 0 {
-                -f32::from_bits(TICK_STICK_Y.load(Ordering::Relaxed))
-            } else {
-                0.0
-            };
             let used = fabs(x) > STICK_USED || fabs(y) > STICK_USED;
             let share = admit_value(LEFT_STICK, 1.0, used, false, "left stick");
-            (further(x * share, kx), further(y * share, ky))
+            // The title inverts stick Y before calling WRITE_LEFT_STICK (forward = -1.0).
+            (further(x * share, mf(&TICK_STICK_X)), further(y * share, -mf(&TICK_STICK_Y)))
         } else {
             (x, y)
         };
@@ -4202,21 +4424,17 @@ pub(crate) mod runtime {
             write(device, x, y);
             return;
         }
-        let flags = TICK_FLAGS.load(Ordering::Acquire);
-        let dt = frame_dt();
-        let dx = MOUSE_DX.swap(0, Ordering::Relaxed);
-        let dy = MOUSE_DY.swap(0, Ordering::Relaxed);
+        let playing = PLAYING.load(Ordering::Acquire);
+        let dt = frame_dt(&LOOKED_AT).clamp(0.002, 0.1);
+        let [dx, dy] = take_mouse();
         // A launcher may turn the camera with the mouse too.
         const COPY_MS: u64 = 250;
         let now = viper::__private::rt::sys::now_ms();
-        if dx.unsigned_abs() + dy.unsigned_abs() >= 3 {
-            MOUSE_MOVED_MS.store(now, Ordering::Relaxed);
-        }
-        let mouse = flags & 8 != 0 && now < MOUSE_MOVED_MS.load(Ordering::Relaxed) + COPY_MS;
+        let mouse = playing && now < MOUSE_MOVED_MS.load(Ordering::Relaxed) + COPY_MS;
         let used = fabs(x) > STICK_USED || fabs(y) > STICK_USED;
         let share = admit_value(RIGHT_STICK, 1.0, used, mouse, "right stick");
         let (x, y) = (x * share, y * share);
-        let live = (flags & 8) != 0 && WRITES_SINCE_TICK.load(Ordering::Relaxed) < STALE_WRITES;
+        let live = playing && WRITES_SINCE_TICK.load(Ordering::Relaxed) < STALE_WRITES;
         // Mouse movement arrives in bursts, while the stick is a held speed: written as-is it would
         // move on frames with input and stop on the rest (steppy). Ease towards the target so the
         // camera glides, and keep easing to zero on frames with no new movement.
@@ -4370,6 +4588,10 @@ pub(crate) mod runtime {
             Ordering::Relaxed,
         );
         MOUSE_INVERT.store(mouse.invert_y, Ordering::Relaxed);
+    }
+
+    pub(crate) fn apply_flight(set: &fly::Flight) {
+        FLIGHT.store(set.encode(), Ordering::Relaxed);
     }
 
     pub unsafe fn install(
@@ -4923,12 +5145,8 @@ mod tests {
     /// Every key of the GTA V layout does something wherever the menu says it works.
     #[test]
     fn no_dead_keys_in_the_gta_v_layout() {
-        use crate::menu_ui::{gta_v, ACTIONS, CAR, FOOT};
+        use crate::menu_ui::{gta_v, ACTIONS, CAR, FLY, FOOT};
         let b = gta_v();
-        let car = PlayContext::Vehicle {
-            is_driver: true,
-            vehicle_kind: 0,
-        };
         let scoped = PlayContext::OnFoot { armed: true, scoped: true };
         let does = |ctx, keys: &[Bind]| evaluate(&b, ctx, InputState::from_binds(keys)) != evaluate(&b, ctx, InputState::from_binds(&[]));
         for a in ACTIONS {
@@ -4946,7 +5164,12 @@ mod tests {
                 );
             }
             if a.places & CAR != 0 {
-                assert!(does(car, &[key]), "{} is dead in a vehicle", a.name);
+                assert!(does(DRIVING, &[key]), "{} is dead in a vehicle", a.name);
+            }
+            if a.places & FLY != 0 {
+                for kind in AIRCRAFT {
+                    assert!(does(flying(kind), &[key]), "{} is dead in aircraft {kind}", a.name);
+                }
             }
         }
     }
@@ -4996,11 +5219,10 @@ mod tests {
             .stick_y,
             None
         );
-        // Aircraft: the numpad as in GTA V.
-        let p = go(car, &[Bind::Numpad8, Bind::Numpad4]);
-        assert_eq!((p.stick_x, p.stick_y), (-1.0, Some(1.0)));
-        let p = go(car, &[Bind::Numpad5, Bind::Numpad6]);
-        assert_eq!((p.stick_x, p.stick_y), (1.0, Some(-1.0)));
+        // The numpad flies, and does nothing to a car.
+        for keys in [[Bind::Numpad8, Bind::Numpad4], [Bind::Numpad5, Bind::Numpad6]] {
+            assert_eq!(go(car, &keys), go(car, &[]));
+        }
         // A radio key of its own still works on foot.
         let own = KeyBindings {
             veh_radio_next: Bind::P,
@@ -5022,7 +5244,7 @@ mod tests {
     /// Every key of the GTA V layout against GTA VI's own control list (Default control scheme, Xbox).
     #[test]
     fn every_key_presses_the_button_gta_vi_lists() {
-        use crate::menu_ui::{gta_v, ACTIONS, CAR, FOOT};
+        use crate::menu_ui::{gta_v, ACTIONS, CAR, FLY, FOOT};
         #[derive(Clone, Copy, PartialEq, Debug)]
         enum Does {
             Press(u32),
@@ -5037,10 +5259,7 @@ mod tests {
         use Does::*;
         let b = gta_v();
         let (gun, fists) = (foot(true), foot(false));
-        let car = PlayContext::Vehicle {
-            is_driver: true,
-            vehicle_kind: 0,
-        };
+        let (car, air) = (DRIVING, flying(PLANE));
         let list: &[(&str, PlayContext, Does)] = &[
             // On foot.
             ("move_forward", fists, Stick(0.0, 1.0)),
@@ -5105,12 +5324,39 @@ mod tests {
             ("veh_cinematic", car, Both(PadCombo::Cinematic)),
             ("veh_lean_forward", car, Stick(0.0, 1.0)),
             ("veh_lean_back", car, Stick(0.0, -1.0)),
-            ("veh_nose_down", car, Stick(0.0, 1.0)),
-            ("veh_nose_up", car, Stick(0.0, -1.0)),
-            ("veh_roll_left", car, Stick(-1.0, 0.0)),
-            ("veh_roll_right", car, Stick(1.0, 0.0)),
-            ("veh_yaw_left", car, Press(PAD_X)),
-            ("veh_yaw_right", car, Press(PAD_B)),
+            ("phone_up", car, Press(PAD_UP)),
+            ("phone_down", car, Press(PAD_DOWN)),
+            ("phone_left", car, Press(PAD_LEFT)),
+            ("phone_right", car, Press(PAD_RIGHT)),
+            // Planes and helicopters.
+            ("fly_up", air, Rt),
+            ("fly_down", air, Lt),
+            ("fly_left", air, Press(PAD_X)),
+            ("fly_right", air, Press(PAD_B)),
+            ("fly_nose_down", air, Stick(0.0, 1.0)),
+            ("fly_nose_up", air, Stick(0.0, -1.0)),
+            ("fly_roll_left", air, Stick(-1.0, 0.0)),
+            ("fly_roll_right", air, Stick(1.0, 0.0)),
+            ("fly_gear", air, Tap(PAD_LS)),
+            ("enter_vehicle", air, Press(PAD_Y)),
+            ("veh_shoot", air, Press(PAD_RB)),
+            ("veh_aim", air, Tap(PAD_LB)),
+            ("veh_weapon_cycle", air, Hold(PAD_LB)),
+            ("veh_radio_next", air, Press(PAD_LEFT)),
+            ("veh_look_behind", air, Press(PAD_RS)),
+            ("look_behind", air, Press(PAD_RS)),
+            ("veh_cinematic", air, Both(PadCombo::Cinematic)),
+            ("camera_switch", air, Both(PadCombo::Camera)),
+            ("character_wheel", air, Both(PadCombo::SwitchCharacter)),
+            ("partner_menu", air, Hold(PAD_RIGHT)),
+            ("objective", air, Press(PAD_DOWN)),
+            ("map", air, Press(PAD_VIEW)),
+            ("pause", air, Press(PAD_MENU)),
+            ("phone_open", air, Press(PAD_UP)),
+            ("phone_up", air, Press(PAD_UP)),
+            ("phone_down", air, Press(PAD_DOWN)),
+            ("phone_left", air, Press(PAD_LEFT)),
+            ("phone_right", air, Press(PAD_RIGHT)),
         ];
         for &(name, ctx, does) in list {
             let a = ACTIONS.iter().find(|a| a.key == format!("bind_{name}")).expect(name);
@@ -5135,13 +5381,149 @@ mod tests {
             );
         }
         // The list leaves out nothing that has a key, but what goes through the game's own actions.
-        for a in ACTIONS.iter().filter(|a| a.places & (FOOT | CAR) != 0 && (a.get)(&b) != Bind::None) {
-            let own_action = ["bind_sprint", "bind_switch_shoulder", "bind_sniper_zoom_in", "bind_sniper_zoom_out"];
-            assert!(
-                own_action.contains(&a.key) || list.iter().any(|l| a.key == format!("bind_{}", l.0)),
-                "{} isn't checked",
-                a.name
+        for a in ACTIONS.iter().filter(|a| (a.get)(&b) != Bind::None) {
+            let own_action = [
+                "bind_sprint",
+                "bind_switch_shoulder",
+                "bind_sniper_zoom_in",
+                "bind_sniper_zoom_out",
+                "bind_fly_mouse",
+            ];
+            for (place, at) in [(FOOT, Place::Foot), (CAR, Place::Driver), (FLY, Place::Pilot)] {
+                assert!(
+                    a.places & place == 0
+                        || own_action.contains(&a.key)
+                        || list.iter().any(|l| a.key == format!("bind_{}", l.0) && l.1.place() == at),
+                    "{} isn't checked {at:?}",
+                    a.name
+                );
+            }
+        }
+    }
+
+    const AIRCRAFT: [u8; 3] = [PLANE, HELICOPTER, BLIMP];
+
+    fn flying(vehicle_kind: u8) -> PlayContext {
+        PlayContext::Vehicle {
+            is_driver: true,
+            vehicle_kind,
+        }
+    }
+
+    /// In the air the keys fly, and those that only make sense in a car are quiet: on a controller
+    /// their buttons turn the plane there, or pull up its wheels.
+    #[test]
+    fn aircraft_have_keys_of_their_own() {
+        use crate::menu_ui::{self, gta_v, ACTIONS, FLY};
+        let b = gta_v();
+        let quiet = |ctx, keys: &[Bind]| evaluate(&b, ctx, InputState::from_binds(keys)) == evaluate(&b, ctx, InputState::default());
+        for kind in AIRCRAFT {
+            let ctx = flying(kind);
+            assert!(ctx.flies());
+            // Everything at once, as when banking into a climbing turn with the guns on.
+            let p = evaluate(
+                &b,
+                ctx,
+                InputState::from_binds(&[Bind::W, Bind::A, Bind::Numpad4, Bind::Numpad5, Bind::Lmb]),
             );
+            assert!(p.right_trigger && !p.left_trigger);
+            assert_eq!((p.stick_x, p.stick_y, p.pad_buttons), (-1.0, Some(-1.0), PAD_X | PAD_RB));
+            for key in [
+                Bind::H,
+                Bind::X,
+                Bind::Comma,
+                Bind::Period,
+                Bind::Ctrl,
+                Bind::CapsLock,
+                Bind::E,
+                Bind::Numpad7,
+                Bind::Numpad9,
+            ] {
+                assert!(quiet(ctx, &[key]), "{key:?} in aircraft {kind}");
+            }
+            // The mouse key flies the plane with the mouse, and does nothing else.
+            let p = evaluate(&b, ctx, InputState::from_binds(&[b.fly_mouse]));
+            assert_eq!(
+                p,
+                TickPlan {
+                    fly_mouse: true,
+                    ..evaluate(&b, ctx, InputState::default())
+                }
+            );
+            // No key does anything that the menu doesn't say.
+            for vk in 1..=254u8 {
+                let mut raw = InputState::default();
+                raw.set_vk(vk);
+                let named = ACTIONS
+                    .iter()
+                    .any(|a| a.places & (FLY | menu_ui::PHONE) != 0 && (a.get)(&b).vks().contains(&vk))
+                    || b.veh_handbrake.vks().contains(&vk);
+                assert!(
+                    named || evaluate(&b, ctx, raw) == evaluate(&b, ctx, InputState::default()),
+                    "{vk:#x}"
+                );
+            }
+            // With the phone up the rudder's buttons are the phone's: B would put it away.
+            for key in [Bind::A, Bind::D] {
+                assert_eq!(
+                    evaluate_with(&b, ctx, PHONE, InputState::from_binds(&[key])).pad_buttons,
+                    0,
+                    "{key:?} with the phone"
+                );
+            }
+            assert_eq!(
+                evaluate_with(&b, ctx, PHONE, InputState::from_binds(&[Bind::Esc])).pad_buttons,
+                PAD_B
+            );
+        }
+        // Passengers don't fly, and nothing else that moves does.
+        for vehicle_kind in 0..=255 {
+            let ride = PlayContext::Vehicle {
+                is_driver: false,
+                vehicle_kind,
+            };
+            assert!(!ride.flies());
+            assert_eq!(
+                evaluate(&b, ride, InputState::from_binds(&[Bind::W, Bind::Numpad5])),
+                evaluate(&b, PASSENGER, InputState::from_binds(&[Bind::W, Bind::Numpad5]))
+            );
+            assert_eq!(flying(vehicle_kind).flies(), AIRCRAFT.contains(&vehicle_kind));
+        }
+    }
+
+    /// Settings saved before aircraft had keys of their own.
+    #[test]
+    fn old_names_of_the_flying_keys() {
+        let load = |of: &[(&str, &'static str)]| {
+            let mut b = crate::menu_ui::gta_v();
+            b.apply_settings(|k| of.iter().find(|x| x.0 == k).map(|x| x.1));
+            b
+        };
+        let b = load(&[("bind_veh_nose_up", "K"), ("bind_veh_roll_left", "J"), ("bind_veh_yaw_left", "Z")]);
+        assert_eq!((b.fly_nose_up, b.fly_roll_left, b.fly_left), (Bind::K, Bind::J, Bind::Z));
+        // The old default was the numpad: that isn't a choice, and A and D are better.
+        let b = load(&[("bind_veh_yaw_left", "Num7"), ("bind_veh_yaw_right", "Num9")]);
+        assert_eq!((b.fly_left, b.fly_right), (Bind::A, Bind::D));
+        // The new names win.
+        let b = load(&[("bind_fly_nose_up", "O"), ("bind_veh_nose_up", "K")]);
+        assert_eq!(b.fly_nose_up, Bind::O);
+    }
+
+    #[test]
+    fn the_place_fits_in_a_number() {
+        for ctx in [
+            PlayContext::Menu,
+            foot(false),
+            foot(true),
+            PlayContext::OnFoot { armed: true, scoped: true },
+        ] {
+            assert_eq!(decode_ctx(encode_ctx(ctx)), ctx);
+        }
+        for vehicle_kind in 0..=255 {
+            for is_driver in [false, true] {
+                let ctx = PlayContext::Vehicle { is_driver, vehicle_kind };
+                assert_eq!(decode_ctx(encode_ctx(ctx)), ctx);
+            }
         }
     }
 
