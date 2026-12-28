@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <b><a href="https://github.com/dreammidnight27/vi-keys/raw/main/download/vi-keys-1.0.0.zip">Download 1.0.0</a></b>
+  <b><a href="https://github.com/dreammidnight27/vi-keys/raw/main/download/vi-keys-1.1.zip">Download 1.1</a></b>
   &nbsp;&middot;&nbsp; <a href="#install">How to install</a>
   &nbsp;&middot;&nbsp; <a href="#the-keys">All the keys</a>
   &nbsp;&middot;&nbsp; <a href="#flying">Flying</a>
@@ -38,7 +38,7 @@
 
 **Before you start:** close the game and your launcher.
 
-1. **[Download vi-keys-1.0.0.zip](https://github.com/dreammidnight27/vi-keys/raw/main/download/vi-keys-1.0.0.zip).** Use this link and not the green
+1. **[Download vi-keys-1.1.zip](https://github.com/dreammidnight27/vi-keys/raw/main/download/vi-keys-1.1.zip).** Use this link and not the green
    **Code** button: that one downloads the source code.
 2. **Extract the zip.** Right-click it and choose **Extract All...**, then **Extract**. Don't copy files out of the zip
    while it is still zipped, and don't put the zip itself in the `mods` folder: the game can't read it there.
