@@ -6,6 +6,8 @@
 //!
 //! All of it moves the controller's stick and triggers, as a player would: the game does the flying.
 
+use crate::switch::Switch;
+
 /// The settings.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Flight {
@@ -65,21 +67,7 @@ impl Flight {
     }
 }
 
-/// A setting that is on or off, for the menus and the settings file.
-pub struct Switch {
-    pub key: &'static str,
-    pub name: &'static str,
-    pub help: &'static str,
-    pub of: fn(&mut Flight) -> &mut bool,
-}
-
-impl Switch {
-    pub fn is_on(&self, mut set: Flight) -> bool {
-        *(self.of)(&mut set)
-    }
-}
-
-pub const SWITCHES: [Switch; 5] = [
+pub const SWITCHES: [Switch<Flight>; 5] = [
     Switch {
         key: "fly_smooth",
         name: "Smooth keys",

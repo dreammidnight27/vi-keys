@@ -11,6 +11,7 @@ use viper::Game;
 
 use crate::board::{theme_spec, Board, Keys, Mode, Then, THEMES};
 use crate::fly::{Flight, SPEEDS, SWITCHES};
+use crate::free_move::{self, FreeMove};
 use crate::kbm::{self, Bind, KeyBindings, Layout, MouseConfig};
 use crate::strokes::Strokes;
 use crate::window::SHARED;
@@ -445,6 +446,7 @@ pub struct Model {
     pub binds: KeyBindings,
     pub mouse: MouseConfig,
     pub flight: Flight,
+    pub moves: FreeMove,
     pub status: Status,
     pub theme: usize,
     pub strokes: Strokes,
@@ -462,7 +464,7 @@ impl Model {
     pub fn take(&mut self, from: &Model) {
         (self.binds, self.mouse, self.theme) = (from.binds, from.mouse, from.theme);
         (self.menu_key, self.picked_key) = (from.menu_key, from.picked_key);
-        (self.strokes, self.flight) = (from.strokes, from.flight);
+        (self.strokes, self.flight, self.moves) = (from.strokes, from.flight, from.moves);
     }
 
     /// The presses that open the menu, so also close it.
@@ -500,6 +502,7 @@ impl Model {
             binds: &mut self.binds,
             mouse: &mut self.mouse,
             flight: &mut self.flight,
+            moves: &mut self.moves,
             status: self.status,
             save_failed: self.save_failed,
             theme: &mut self.theme,
@@ -585,6 +588,7 @@ pub struct KeysMenu {
     binds: KeyBindings,
     mouse: MouseConfig,
     flight: Flight,
+    moves: FreeMove,
     status: Status,
     press: Press,
     /// The action whose page is open.
@@ -620,6 +624,7 @@ impl KeysMenu {
             binds: m.binds,
             mouse: m.mouse,
             flight: m.flight,
+            moves: m.moves,
             status: m.status,
             press: Press::Idle,
             action: 0,
@@ -734,6 +739,13 @@ impl KeysMenu {
                     );
                     rows.push(Row::action("Mouse speed").detail(self.flight.speed_name()));
                 }
+                if group == P_FOOT {
+                    rows.extend(
+                        free_move::SWITCHES
+                            .iter()
+                            .map(|s| Row::toggle(s.name, s.is_on(self.moves)).description(s.help)),
+                    );
+                }
                 rows
             }
         }
@@ -772,6 +784,13 @@ impl KeysMenu {
         let mut out: Vec<Change> = SWITCHES.iter().map(|s| (s.key, s.is_on(self.flight).to_string())).collect();
         out.push(("fly_mouse_speed", self.flight.speed_name().to_string()));
         out
+    }
+
+    fn moves_changes(&self) -> Vec<Change> {
+        free_move::SWITCHES
+            .iter()
+            .map(|s| (s.key, s.is_on(self.moves).to_string()))
+            .collect()
     }
 
     /// Handles a choice. Returns what to save.
@@ -851,6 +870,10 @@ impl KeysMenu {
                     }
                     self.dirty = true;
                     return self.flight_changes();
+                } else if let Some(s) = free_move::SWITCHES.get(row - Self::group(page).count()) {
+                    *(s.of)(&mut self.moves) = on;
+                    self.dirty = true;
+                    return self.moves_changes();
                 }
             }
             _ => {}
@@ -935,6 +958,7 @@ impl KeysMenu {
         kbm::set_active_bindings(self.binds);
         kbm::apply_mouse(&self.mouse);
         kbm::apply_flight(&self.flight);
+        free_move::apply(&self.moves);
         let s = g.settings();
         let mut ok = changes.iter().all(|(k, v)| s.set(k, v).is_ok()) && s.save().is_ok();
         // The framework's settings write only `[mod]`, but it reads `[keys]` from the same file.
@@ -956,7 +980,7 @@ impl KeysMenu {
                 if self.screen_open {
                     (m.binds, m.mouse, m.theme) = (self.binds, self.mouse, self.theme);
                     (m.menu_key, m.picked_key) = (self.menu_key, self.picked_key);
-                    (m.strokes, m.flight) = (self.strokes, self.flight);
+                    (m.strokes, m.flight, m.moves) = (self.strokes, self.flight, self.moves);
                     crate::window::set_strokes(m.strokes.on);
                 }
             }
@@ -1061,6 +1085,7 @@ impl KeysMenu {
             binds: &mut self.binds,
             mouse: &mut self.mouse,
             flight: &mut self.flight,
+            moves: &mut self.moves,
             status,
             save_failed,
             theme: &mut self.theme,
@@ -1225,6 +1250,7 @@ impl KeysMenu {
             binds: &mut self.binds,
             mouse: &mut self.mouse,
             flight: &mut self.flight,
+            moves: &mut self.moves,
             status: self.status,
             save_failed: self.save_failed,
             theme: &mut self.theme,
@@ -1292,6 +1318,7 @@ impl KeysMenu {
     fn all_changes(&self) -> Vec<Change> {
         let mut out = self.mouse_changes();
         out.extend(self.flight_changes());
+        out.extend(self.moves_changes());
         out.push(("theme", THEMES[self.theme].name.to_string()));
         out.push(("keystrokes", if self.strokes.on { "on" } else { "off" }.to_string()));
         out.push(("keystrokes_size", self.strokes.size_name().to_string()));
@@ -1310,7 +1337,7 @@ impl MenuHandler for KeysMenu {
         if let Some(m) = SHARED.with(|s| s.clone()) {
             (self.binds, self.mouse, self.theme, self.menu_key) = (m.binds, m.mouse, m.theme, m.menu_key);
             (self.picked_key, self.save_failed) = (m.picked_key, m.save_failed);
-            (self.strokes, self.flight) = (m.strokes, m.flight);
+            (self.strokes, self.flight, self.moves) = (m.strokes, m.flight, m.moves);
         }
         self.screen_open = true;
         self.press = Press::Idle;
@@ -1393,6 +1420,7 @@ mod tests {
                 binds: gta_v(),
                 mouse: gta_v_mouse(),
                 flight: Flight::default(),
+                moves: FreeMove::default(),
                 status: Status::Working,
                 theme: 0,
                 strokes: Strokes::OFF,
@@ -1549,6 +1577,27 @@ mod tests {
         let all = k.all_changes();
         for s in &SWITCHES {
             assert!(all.contains(&(s.key, s.is_on(k.flight).to_string())));
+        }
+    }
+
+    #[test]
+    fn sprint_and_jump_on_the_foot_page() {
+        let (mut k, mut m) = start();
+        m.page_mut().unwrap().select(0);
+        input(&mut k, &mut m, Input::Select);
+        let first = KeysMenu::group(P_FOOT).count();
+        assert_eq!(m.page().unwrap().rows.len(), first + free_move::SWITCHES.len());
+        for (i, s) in free_move::SWITCHES.iter().enumerate() {
+            assert_eq!(m.page().unwrap().rows[first + i].label, s.name);
+            m.page_mut().unwrap().select(first + i);
+            let on = !s.is_on(k.moves);
+            assert!(input(&mut k, &mut m, Input::Select).contains(&(s.key, on.to_string())));
+            assert_eq!(s.is_on(k.moves), on);
+        }
+        assert_eq!(k.moves, FreeMove { on: false, missions: true });
+        let all = k.all_changes();
+        for change in [("free_move", "false".to_string()), ("free_move_missions", "true".to_string())] {
+            assert_eq!(all.iter().filter(|c| **c == change).count(), 1);
         }
     }
 
@@ -1838,6 +1887,7 @@ mod tests {
                 binds: gta_v(),
                 mouse: gta_v_mouse(),
                 flight: Flight::default(),
+                moves: FreeMove::default(),
                 status: Status::Working,
                 theme: 0,
                 strokes: Strokes::OFF,

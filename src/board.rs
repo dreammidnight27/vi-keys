@@ -7,6 +7,7 @@ use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
 use crate::fly::{Flight, SPEEDS, SWITCHES};
+use crate::free_move::{self, FreeMove};
 use crate::kbm::{Bind, KeyBindings, MouseConfig, PlayContext};
 use crate::menu_ui::{
     clash, gta_v, gta_v_mouse, menu_key_name, next_step, overlap, shown, Action, Combo, Status, ACTIONS, CAR, DIALS, FLY, FOOT, MENUS,
@@ -38,6 +39,8 @@ pub enum Act {
     Fly(usize),
     FlySpeed,
     FlyOptions,
+    /// One of [`free_move::SWITCHES`].
+    Free(usize),
     Theme(usize),
     /// Change the key that opens the menu.
     MenuKey,
@@ -612,6 +615,7 @@ pub struct Keys<'a> {
     pub binds: &'a mut KeyBindings,
     pub mouse: &'a mut MouseConfig,
     pub flight: &'a mut Flight,
+    pub moves: &'a mut FreeMove,
     pub status: Status,
     pub save_failed: bool,
     pub theme: &'a mut usize,
@@ -870,7 +874,7 @@ impl Board {
         }
 
         if self.tab == SETTINGS_TAB {
-            add("th".into(), "title", [LEFT, 200.0, 400.0, 44.0], 0, "Theme", "", None);
+            add("th".into(), "title", [LEFT, 192.0, 400.0, 44.0], 0, "Theme", "", None);
             for (i, t) in THEMES.iter().enumerate() {
                 let c = &t.colours;
                 let swatch = hex(&[c[0], c[2], c[3], c[6], c[4], c[9]]);
@@ -878,26 +882,28 @@ impl Board {
                 add(
                     format!("t{i}"),
                     "theme",
-                    [LEFT + i as f32 * 264.0, 262.0, 240.0, 150.0],
+                    [LEFT + i as f32 * 264.0, 244.0, 240.0, 150.0],
                     st,
                     t.name,
                     &swatch,
                     Some(Act::Theme(i)),
                 );
             }
-            add("mr".into(), "row", [LEFT, 460.0, RIGHT - LEFT, 190.0], 0, "", "", None);
-            add(
-                "mt".into(),
-                "title",
-                [LEFT + 24.0, 478.0, 700.0, 44.0],
-                0,
-                "Keys that open this menu",
-                "",
-                None,
-            );
+            // Three rows below that: a title, a line about it, and what can be changed.
+            let [menu, strokes, moves] = [412.0, 602.0, 792.0];
+            for (id, y, title) in [
+                ("m", menu, "Keys that open this menu"),
+                ("s", strokes, "Keystrokes"),
+                ("f", moves, "Sprint and jump"),
+            ] {
+                add(format!("{id}r"), "row", [LEFT, y, RIGHT - LEFT, 176.0], 0, "", "", None);
+                add(format!("{id}t"), "title", [LEFT + 24.0, y + 14.0, 700.0, 44.0], 0, title, "", None);
+            }
+            let help = |y: f32| [LEFT + 24.0, y + 58.0, 1200.0, 34.0];
+            let control = |x: f32, y: f32, w: f32| [LEFT + x, y + 102.0, w, 56.0];
             let listening = self.mode == Mode::MenuKey;
             let also = k.mods_also_do();
-            let (kind, help) = if !self.refused.is_empty() {
+            let (kind, about) = if !self.refused.is_empty() {
                 ("note", self.refused.as_str())
             } else if listening {
                 ("text", "Press a key, or hold Ctrl, Shift or Alt and press one. Esc cancels.")
@@ -908,11 +914,11 @@ impl Board {
             } else {
                 ("text", "One key like Insert, or a combination like Ctrl + K.")
             };
-            add("mh".into(), kind, [LEFT + 24.0, 526.0, 900.0, 34.0], 0, help, "", None);
+            add("mh".into(), kind, help(menu), 0, about, "", None);
             add(
                 "mk".into(),
                 "button",
-                [LEFT + 24.0, 574.0, 440.0, 56.0],
+                control(24.0, menu, 440.0),
                 if listening { PICKED } else { USED },
                 &if listening { self.mods.with("...") } else { k.opens_with() },
                 "",
@@ -922,7 +928,7 @@ impl Board {
                 add(
                     "no".into(),
                     "button",
-                    [LEFT + 484.0, 574.0, 160.0, 56.0],
+                    control(484.0, menu, 160.0),
                     0,
                     "Cancel",
                     "",
@@ -932,7 +938,7 @@ impl Board {
                 add(
                     "mc".into(),
                     "button",
-                    [LEFT + 484.0, 574.0, 160.0, 56.0],
+                    control(484.0, menu, 160.0),
                     0,
                     "Change",
                     "",
@@ -942,7 +948,7 @@ impl Board {
                     add(
                         "mi".into(),
                         "button",
-                        [LEFT + 660.0, 574.0, 220.0, 56.0],
+                        control(660.0, menu, 220.0),
                         0,
                         &format!("Back to {}", MENU_KEY.with(key_name(MENU_KEY.key))),
                         "",
@@ -951,10 +957,8 @@ impl Board {
                 }
             }
             let s = &k.strokes;
-            add("sr".into(), "row", [LEFT, 670.0, RIGHT - LEFT, 190.0], 0, "", "", None);
-            add("st".into(), "title", [LEFT + 24.0, 688.0, 700.0, 44.0], 0, "Keystrokes", "", None);
-            let help = "Shows the keys you press and what they do in a corner of the game. Good for videos.";
-            add("sh".into(), "text", [LEFT + 24.0, 736.0, 1200.0, 34.0], 0, help, "", None);
+            let about = "Shows the keys you press and what they do in a corner of the game. Good for videos.";
+            add("sh".into(), "text", help(strokes), 0, about, "", None);
             let (state, on) = if s.on { (USED, "On") } else { (0, "Off") };
             for (id, kind, x, w, state, label, sub, act) in [
                 ("so", "choice", 24.0, 300.0, state, "Show keystrokes".to_string(), on, Act::Strokes),
@@ -979,8 +983,45 @@ impl Board {
                     Act::StrokesCorner,
                 ),
             ] {
-                add(id.into(), kind, [LEFT + x, 784.0, w, 56.0], state, &label, sub, Some(act));
+                add(id.into(), kind, control(x, strokes, w), state, &label, sub, Some(act));
             }
+            let about = if k.moves.on && !free_move::is_ready() {
+                "Restart the game to turn this on."
+            } else {
+                "The game makes you walk in safehouses, hotels and some other spots. This lets you run and jump there."
+            };
+            add("fh".into(), "text", help(moves), 0, about, "", None);
+            for (i, (s, x, w)) in free_move::SWITCHES
+                .iter()
+                .zip([24.0, 464.0])
+                .zip([420.0, 360.0])
+                .map(|((s, x), w)| (s, x, w))
+                .enumerate()
+            {
+                let (state, on) = if s.is_on(*k.moves) { (USED, "On") } else { (0, "Off") };
+                add(
+                    format!("f{i}"),
+                    "choice",
+                    control(x, moves, w),
+                    state,
+                    s.name,
+                    on,
+                    Some(Act::Free(i)),
+                );
+            }
+            add(
+                "fm".into(),
+                "text",
+                [LEFT + 844.0, moves + 113.0, 690.0, 34.0],
+                0,
+                if k.moves.missions {
+                    "Turn it off again if a mission gets stuck."
+                } else {
+                    "Off: a mission can still slow you down."
+                },
+                "",
+                None,
+            );
             return out;
         }
 
@@ -1722,6 +1763,11 @@ impl Board {
                 k.flight.speed = (k.flight.speed + 1) % SPEEDS.len();
                 return Then::Changed;
             }
+            Act::Free(i) => {
+                let on = (free_move::SWITCHES[i].of)(k.moves);
+                *on = !*on;
+                return Then::Changed;
+            }
             Act::FlyOptions => {
                 self.picked = None;
                 self.focus = Act::Fly(0);
@@ -1788,9 +1834,11 @@ mod tests {
         let (mut binds, mut mouse, mut theme, mut menu_key) = (gta_v(), gta_v_mouse(), 0, MENU_KEY);
         let mut strokes = Strokes::OFF;
         let mut flight = Flight::default();
+        let mut moves = FreeMove::default();
         let mut k = Keys {
             strokes: &mut strokes,
             flight: &mut flight,
+            moves: &mut moves,
             binds: &mut binds,
             mouse: &mut mouse,
             status: Status::Working,
@@ -2065,6 +2113,29 @@ mod tests {
                 b.mode = Mode::Listening(i);
                 assert_eq!(b.boxes(k).iter().any(|x| x.label.contains("Esc cancels")), a.key != "bind_pause");
             }
+        });
+    }
+
+    #[test]
+    fn sprint_and_jump_in_the_settings() {
+        with(|b, k| {
+            click_on(b, k, Act::Tab(SETTINGS_TAB));
+            for (i, s) in free_move::SWITCHES.iter().enumerate() {
+                let shown = |b: &Board, k: &Keys<'_>| b.boxes(k).into_iter().find(|x| x.is(Act::Free(i))).unwrap();
+                for _ in 0..2 {
+                    let on = !s.is_on(*k.moves);
+                    assert_eq!(click_on(b, k, Act::Free(i)), Then::Changed);
+                    assert_eq!(s.is_on(*k.moves), on);
+                    let x = shown(b, k);
+                    assert_eq!((x.label.as_str(), x.sub.as_str()), (s.name, if on { "On" } else { "Off" }));
+                    assert_eq!(x.state & USED != 0, on);
+                }
+            }
+            assert_eq!(*k.moves, FreeMove::default());
+            let hint = |b: &Board, k: &Keys<'_>| b.boxes(k).into_iter().find(|x| x.id == "fm").unwrap().label;
+            assert!(hint(b, k).starts_with("Off: "));
+            click_on(b, k, Act::Free(1));
+            assert!(!hint(b, k).contains("Off: "));
         });
     }
 

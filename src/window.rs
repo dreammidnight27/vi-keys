@@ -2060,6 +2060,7 @@ mod tests {
             binds: gta_v(),
             mouse: gta_v_mouse(),
             flight: crate::fly::Flight::default(),
+            moves: crate::free_move::FreeMove::default(),
             status: Status::Working,
             theme: 0,
             strokes: crate::strokes::Strokes::OFF,

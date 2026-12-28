@@ -81,6 +81,19 @@ fn vise_menu_open(_: u64) -> bool {
     false
 }
 
+/// Where a module is loaded, by its file's name.
+#[cfg(windows)]
+pub fn module(name: &str) -> Option<usize> {
+    let name: Vec<u16> = name.encode_utf16().chain([0]).collect();
+    // SAFETY: as Windows documents it; the name ends with a 0.
+    unsafe {
+        let find = |module: &str| viper::host::resolve_proc(module, "GetModuleHandleW");
+        let handle: unsafe extern "system" fn(*const u16) -> usize =
+            core::mem::transmute(find("kernel32.dll").or_else(|| find("kernelbase.dll"))?);
+        Some(handle(name.as_ptr())).filter(|&at| at != 0)
+    }
+}
+
 /// ViceHook, which ViceMenu, Kerosene and Lua mods run on. It answers from any thread (its `main.h`).
 pub mod vicehook {
     use alloc::string::String;

@@ -1459,11 +1459,17 @@ pub(crate) struct PromptState {
     pub pickup_weapon: bool,
     /// A body / carriable pickup prompt (`INPUT_PICKUP_CARRIABLE*`, Xbox Y) is on screen.
     pub pickup_body: bool,
+    /// The game's Control Scheme setting is on Classic: [`Buttons::CLASSIC`].
+    pub classic: bool,
 }
 
 impl PromptState {
     fn encode(self) -> u8 {
-        u8::from(self.phone_open) | (u8::from(self.pickup_weapon) << 1) | (u8::from(self.pickup_body) << 2) | (u8::from(self.phone_up) << 3)
+        u8::from(self.phone_open)
+            | (u8::from(self.pickup_weapon) << 1)
+            | (u8::from(self.pickup_body) << 2)
+            | (u8::from(self.phone_up) << 3)
+            | (u8::from(self.classic) << 4)
     }
 
     fn decode(v: u8) -> Self {
@@ -1472,6 +1478,15 @@ impl PromptState {
             pickup_weapon: v & 2 != 0,
             pickup_body: v & 4 != 0,
             phone_up: v & 8 != 0,
+            classic: v & 16 != 0,
+        }
+    }
+
+    fn buttons(self) -> &'static Buttons {
+        if self.classic && !self.phone() {
+            &Buttons::CLASSIC
+        } else {
+            &Buttons::DEFAULT
         }
     }
 
@@ -1806,13 +1821,115 @@ impl Timing {
     }
 }
 
+/// The buttons that the game's Control Scheme setting moves around. The others are the same in both, and so
+/// are all of them in menus, on the phone and in aircraft.
+#[derive(PartialEq)]
+struct Buttons {
+    jump: u32,
+    sprint: u32,
+    crouch: u32,
+    /// Punches, reloads and, in a car, hits whoever is next to it.
+    melee: u32,
+    /// Another gun, while aiming.
+    swap: u32,
+    /// Tapped the headlights, held it ducks.
+    lights: u32,
+}
+
+impl Buttons {
+    const DEFAULT: Self = Self {
+        jump: PAD_A,
+        sprint: PAD_LS,
+        crouch: PAD_B,
+        melee: PAD_X,
+        swap: PAD_Y,
+        lights: PAD_B,
+    };
+    const CLASSIC: Self = Self {
+        jump: PAD_X,
+        sprint: PAD_A,
+        crouch: PAD_LS,
+        melee: PAD_B,
+        swap: PAD_RB,
+        lights: PAD_X,
+    };
+}
+
+/// Finds out which Control Scheme the game is on, as nothing says it: by what the game does itself with a
+/// button that is down, whoever pressed it.
+struct SchemeWatch {
+    /// The button that was down alone, and for how many ticks.
+    button: u32,
+    ticks: u8,
+    jumping: bool,
+    /// The game has done something with one of the buttons, so it can be told what it does with them.
+    answers: bool,
+    /// It has jumped with one, so there is no need to do it without.
+    knows: bool,
+}
+
+impl SchemeWatch {
+    /// What the game has bound to the four buttons that change places.
+    const ACTIONS: [SemAction; 4] = [SemAction::Jump, SemAction::Sprint, SemAction::Duck, SemAction::MeleeAttack];
+    const FOUR: u32 = PAD_A | PAD_B | PAD_X | PAD_LS;
+    /// So many ticks, and what the game says is about this button and not about the last one.
+    const TICKS: u8 = 3;
+
+    const fn new() -> Self {
+        Self {
+            button: 0,
+            ticks: 0,
+            jumping: false,
+            answers: false,
+            knows: false,
+        }
+    }
+
+    /// `pads` were down on foot, and of the [`Self::ACTIONS`] the game had `on` pressed, as bits. `None`: that
+    /// doesn't tell.
+    fn look(&mut self, pads: u32, on: u32) -> Option<bool> {
+        let button = pads & Self::FOUR;
+        self.answers |= button != 0 && on != 0;
+        self.knows |= button & (PAD_A | PAD_X) != 0 && on & 1 != 0;
+        // Both sticks in are something else again.
+        if button.count_ones() != 1 || pads & PAD_RS != 0 {
+            self.button = 0;
+            return None;
+        }
+        if button != self.button {
+            (self.button, self.ticks) = (button, 0);
+        }
+        self.ticks = (self.ticks + 1).min(Self::TICKS);
+        if self.ticks < Self::TICKS {
+            return None;
+        }
+        let is = |b: &Buttons| {
+            [b.jump, b.sprint, b.crouch, b.melee]
+                .iter()
+                .enumerate()
+                .any(|(i, &pad)| pad == button && on >> i & 1 != 0)
+        };
+        match (is(&Buttons::DEFAULT), is(&Buttons::CLASSIC)) {
+            (true, false) => Some(false),
+            (false, true) => Some(true),
+            _ => None,
+        }
+    }
+
+    /// Our jump button has been down for long enough, and the game looked, but none has ever made it jump,
+    /// while others do something.
+    fn is_ignored(&self, jump: u32, read: u32, on: u32) -> bool {
+        self.answers && !self.knows && self.button == jump && self.ticks >= Self::TICKS && read & 1 != 0 && on & 1 == 0
+    }
+}
+
 /// The button for an action the game doesn't have active, so its key still works.
-fn stand_in(actions: u64, ctx: PlayContext) -> u32 {
+fn stand_in(actions: u64, ctx: PlayContext, pad: &Buttons) -> u32 {
     let PlayContext::OnFoot { .. } = ctx else { return 0 };
     [
-        (SemAction::Sprint, PAD_LS),
-        (SemAction::MeleeAttack, PAD_X),
-        (SemAction::QuickSwapWeapon, PAD_Y),
+        (SemAction::Sprint, pad.sprint),
+        (SemAction::MeleeAttack, pad.melee),
+        (SemAction::QuickSwapWeapon, pad.swap),
         (SemAction::SniperZoomIn, PAD_UP),
         (SemAction::SniperZoomOut, PAD_DOWN),
     ]
@@ -1856,12 +1973,23 @@ pub fn bind_produces(b: &KeyBindings, ctx: PlayContext, prompts: PromptState, bi
     // Some keys do another thing while aiming, and the game asks for it only then.
     [false, true].into_iter().any(|aiming| {
         let plan = evaluate_aiming(b, ctx, prompts, raw, aiming);
+        // On Classic the button that sprints is for more than that, and another key really presses it.
+        let sprint = sprint_button(&plan, prompts) & PAD_LS;
         match src {
-            PadSource::Button(bits) => (plan.pad_buttons | plan.tap | plan.hold) & bits != 0,
+            PadSource::Button(bits) => (plan.pad_buttons | plan.tap | plan.hold | sprint) & bits != 0,
             PadSource::LeftTrigger => plan.left_trigger,
             PadSource::RightTrigger => plan.right_trigger,
         }
     })
+}
+
+/// Sprinting presses no button, but there is one that the game shows for it.
+fn sprint_button(plan: &TickPlan, prompts: PromptState) -> u32 {
+    if plan.actions & SemAction::Sprint.bit() != 0 {
+        prompts.buttons().sprint
+    } else {
+        0
+    }
 }
 
 /// Stick deflection (of 32767) past which a physical controller's stick counts as used. Above
@@ -1892,7 +2020,8 @@ pub fn bind_contradicts(b: &KeyBindings, ctx: PlayContext, prompts: PromptState,
     let mut raw = InputState::default();
     raw.press(bind);
     let plan = evaluate_with(b, ctx, prompts, raw);
-    let drives = plan.pad_buttons | plan.tap | plan.hold != 0 || plan.combo != PadCombo::None || plan.left_trigger || plan.right_trigger;
+    let buttons = plan.pad_buttons | plan.tap | plan.hold | sprint_button(&plan, prompts);
+    let drives = buttons != 0 || plan.combo != PadCombo::None || plan.left_trigger || plan.right_trigger;
     drives && !bind_produces(b, ctx, prompts, bind, src)
 }
 
@@ -1928,6 +2057,7 @@ fn evaluate_aiming(b: &KeyBindings, ctx: PlayContext, prompts: PromptState, raw:
     let down = |bind: Bind| raw.is_down(bind);
     let (mut tap, mut hold, mut combo) = (0u32, 0u32, PadCombo::None);
     let phone_open = prompts.phone();
+    let pad = prompts.buttons();
     // The same on foot and in a vehicle. The phone has the D-pad while it is up.
     if ctx != PlayContext::Menu && !phone_open {
         if down(b.partner_menu) {
@@ -2103,6 +2233,14 @@ fn evaluate_aiming(b: &KeyBindings, ctx: PlayContext, prompts: PromptState, raw:
             if phone_open && down(b.phone_back) {
                 pad_buttons |= PAD_B;
             }
+            // On Classic nothing else presses A (it sprints), and the game may ask for it.
+            if *pad == Buttons::CLASSIC
+                && [b.phone_accept, b.menu_select]
+                    .into_iter()
+                    .any(|a| down(a) && !on_foot.contains(&a))
+            {
+                pad_buttons |= PAD_A;
+            }
 
             // Shoot / Aim / Melee: distinct semantics for armed vs unarmed/melee!
             let mut right_trigger = false;
@@ -2121,7 +2259,7 @@ fn evaluate_aiming(b: &KeyBindings, ctx: PlayContext, prompts: PromptState, raw:
                     right_trigger = true;
                 } else if b.layout != Layout::Classic {
                     set(MeleeAttack);
-                    pad_buttons |= PAD_X;
+                    pad_buttons |= pad.melee;
                 }
             }
             if down(b.look_behind) {
@@ -2139,14 +2277,19 @@ fn evaluate_aiming(b: &KeyBindings, ctx: PlayContext, prompts: PromptState, raw:
 
             // On-foot / Aiming / Melee / Swimming / Parachute keys.
             if down(b.jump) {
-                pad_buttons |= PAD_A;
+                pad_buttons |= pad.jump;
+                if pad.jump != PAD_A {
+                    // That one opens the parachute on both.
+                    set(ParachuteDeploy);
+                }
             }
             if down(b.sprint) {
                 set(Sprint);
             }
             let crouch_down = down(b.crouch);
-            if crouch_down {
-                pad_buttons |= PAD_B;
+            // Both sticks in would be the focus.
+            if crouch_down && !(pad.crouch == PAD_LS && down(b.look_behind)) {
+                pad_buttons |= pad.crouch;
             }
             // In water, cover's button dives.
             if down(b.dive) && !crouch_down {
@@ -2154,7 +2297,7 @@ fn evaluate_aiming(b: &KeyBindings, ctx: PlayContext, prompts: PromptState, raw:
             }
             let shared_reload_melee = b.reload != Bind::None && b.reload == b.melee_attack;
             if down(b.reload) {
-                pad_buttons |= PAD_X;
+                pad_buttons |= pad.melee;
             }
             if down(b.melee_attack) && (!shared_reload_melee || !armed) {
                 set(MeleeAttack);
@@ -2380,10 +2523,10 @@ fn evaluate_aiming(b: &KeyBindings, ctx: PlayContext, prompts: PromptState, raw:
             }
             // A door in the face, or a kick from a bike.
             if down(b.veh_melee) {
-                pad_buttons |= PAD_X;
+                pad_buttons |= pad.melee;
             }
             if down(b.veh_duck) {
-                hold |= PAD_B;
+                hold |= pad.lights;
             }
             if down(b.veh_cinematic) {
                 combo = PadCombo::Cinematic;
@@ -2400,7 +2543,7 @@ fn evaluate_aiming(b: &KeyBindings, ctx: PlayContext, prompts: PromptState, raw:
                 pad_buttons |= PAD_RS;
             }
             if down(b.veh_headlights) {
-                tap |= PAD_B;
+                tap |= pad.lights;
             }
             if down(b.veh_indicator_left) && !phone_open {
                 tap |= PAD_LEFT;
@@ -2604,7 +2747,7 @@ impl Player {
         }
         let mut plan = evaluate_with(b, ctx, prompts, raw);
         for (home, keys) in act.kept {
-            plan.keep(&self.kept(b, home, keys));
+            plan.keep(&self.kept(b, home, keys, prompts.classic));
         }
         if now < self.wheel_until {
             plan.pad_buttons |= PAD_LB;
@@ -2614,7 +2757,7 @@ impl Player {
     }
 
     /// What keys pressed in another situation still hold down.
-    fn kept(&self, b: &KeyBindings, home: Home, keys: KeySet) -> TickPlan {
+    fn kept(&self, b: &KeyBindings, home: Home, keys: KeySet, classic: bool) -> TickPlan {
         let ctx = match home.place() {
             Place::Elsewhere => return TickPlan::NOTHING,
             Place::Menu => PlayContext::Menu,
@@ -2629,6 +2772,7 @@ impl Player {
             phone_open: with(WITH_PHONE),
             pickup_weapon: with(WITH_GUN_PROMPT),
             pickup_body: with(WITH_BODY_PROMPT),
+            classic,
             ..PromptState::default()
         };
         evaluate_aiming(b, ctx, prompts, InputState { vk_bits: keys, wheel: 0 }, with(WITH_AIM))
@@ -2762,6 +2906,20 @@ pub(crate) fn set_hold_ms(ms: u32) {
     HOLD_SETTING.store(ms.clamp(200, 2000), Ordering::Relaxed);
 }
 
+/// The game's Control Scheme setting is on Classic, as far as is known, and that is new.
+static CLASSIC: AtomicBool = AtomicBool::new(false);
+static NEW_SCHEME: AtomicBool = AtomicBool::new(false);
+
+/// As it was the last time.
+pub(crate) fn set_classic(classic: bool) {
+    CLASSIC.store(classic, Ordering::Relaxed);
+}
+
+/// The Control Scheme, if it turned out to be another one: whether it is Classic.
+pub(crate) fn new_scheme() -> Option<bool> {
+    NEW_SCHEME.swap(false, Ordering::Relaxed).then(|| CLASSIC.load(Ordering::Relaxed))
+}
+
 static BINDINGS_READY: AtomicBool = AtomicBool::new(false);
 static LAYOUT: AtomicU8 = AtomicU8::new(1);
 static TRACE: AtomicBool = AtomicBool::new(false);
@@ -2848,10 +3006,10 @@ pub(crate) fn trace_enabled() -> bool {
 #[cfg(all(target_os = "windows", target_arch = "x86_64"))]
 pub(crate) mod runtime {
     use super::*;
-    use crate::fly;
     use crate::input::{gate, has, put, Around, Clock, Gate, Keys, Messages};
     use crate::key_check::{self, Watch};
     use crate::others::{self, Beside, Hotkeys, Menu};
+    use crate::{fly, free_move};
     use viper::hooks::{redirect_with_tail_jumps, CallSite, HookStatus, TailJumpSite};
     use viper::host::{self, Hwnd, GWLP_WNDPROC, WM_MOUSEWHEEL};
 
@@ -2905,6 +3063,7 @@ pub(crate) mod runtime {
         hotkeys: Hotkeys,
         beside: Beside,
         pilot: fly::Pilot,
+        scheme: SchemeWatch,
     }
     struct SyncTick(UnsafeCell<Tick>);
     unsafe impl Sync for SyncTick {}
@@ -2918,7 +3077,16 @@ pub(crate) mod runtime {
         hotkeys: Hotkeys::new(),
         beside: Beside::new(),
         pilot: fly::Pilot::new(),
+        scheme: SchemeWatch::new(),
     }));
+    /// Where the game has the [`SchemeWatch::ACTIONS`] while the player is on foot, and what it made of them
+    /// itself since the last tick: the lowest bits which it looked at, those above [`ON`] which were pressed.
+    static WATCHED: [AtomicUsize; 4] = [const { AtomicUsize::new(0) }; 4];
+    static GAME_SAW: AtomicU32 = AtomicU32::new(0);
+    const ON: u32 = 8;
+    /// The buttons that the game got last, from whoever, and whether the left stick was used.
+    static WRITTEN: AtomicU32 = AtomicU32::new(0);
+    static STICK_MOVED: AtomicBool = AtomicBool::new(false);
     /// The settings for flying, as one number.
     static FLIGHT: AtomicU32 = AtomicU32::new(0);
 
@@ -2968,6 +3136,8 @@ pub(crate) mod runtime {
     static MOUSE_SENS: AtomicU32 = AtomicU32::new(0);
     static MOUSE_DEADZONE: AtomicU32 = AtomicU32::new(0);
     /// Raw mouse movement since the last right-stick write (gameplay only).
+    /// The mouse is an aircraft's stick now, so its movement isn't for the camera.
+    static MOUSE_FLIES: AtomicBool = AtomicBool::new(false);
     static MOUSE_DX: AtomicI32 = AtomicI32::new(0);
     static MOUSE_DY: AtomicI32 = AtomicI32::new(0);
     /// The cursor is clipped to the game window and hidden.
@@ -4061,6 +4231,7 @@ pub(crate) mod runtime {
 
     /// Nothing from the keyboard reaches the game.
     fn let_go() {
+        free_move::moves(false, false, false, 0);
         PREV_MASK.store(0, Ordering::Relaxed);
         CUR_MASK.store(0, Ordering::Release);
         TICK_PAD_BUTTONS.store(0, Ordering::Release);
@@ -4136,11 +4307,12 @@ pub(crate) mod runtime {
         if let PlayContext::Vehicle { vehicle_kind, .. } = ctx {
             note_vehicle(vehicle_kind);
         }
-        let prompts = if ctx == PlayContext::Menu {
+        let mut prompts = if ctx == PlayContext::Menu {
             PromptState::default()
         } else {
             read_prompt_state(base)
         };
+        prompts.classic = CLASSIC.load(Ordering::Relaxed);
         CURRENT_PROMPTS.store(prompts.encode(), Ordering::Relaxed);
         crate::window::show_strokes();
         poll_xinput_activity();
@@ -4230,6 +4402,9 @@ pub(crate) mod runtime {
             }
         }
 
+        let on_foot = matches!(ctx, PlayContext::OnFoot { .. }) && !in_a_menu;
+        plan.actions |= watch_foot(base, &mut t.scheme, on_foot.then_some(prompts), &plan);
+
         let prev = CUR_MASK.load(Ordering::Relaxed);
         let any = plan.actions | prev;
         let mut dead = plan.actions;
@@ -4250,11 +4425,12 @@ pub(crate) mod runtime {
         }
         PREV_MASK.store(prev, Ordering::Relaxed);
         CUR_MASK.store(plan.actions, Ordering::Release);
-        let new = dead & !DEAD_LOGGED.fetch_or(dead, Ordering::Relaxed);
+        // The parachute is only tried ([`Buttons::CLASSIC`]).
+        let new = dead & !DEAD_LOGGED.fetch_or(dead, Ordering::Relaxed) & !SemAction::ParachuteDeploy.bit();
         for a in SemAction::all().into_iter().filter(|a| new & a.bit() != 0) {
             viper::log!("kbm            {a:?} isn't active in the game here; its button is used if there is one");
         }
-        plan.pad_buttons |= stand_in(dead, ctx);
+        plan.pad_buttons |= stand_in(dead, ctx, prompts.buttons());
         if !in_a_menu {
             let situation = match ctx {
                 PlayContext::Menu => 0,
@@ -4295,6 +4471,8 @@ pub(crate) mod runtime {
                 let set = fly::Flight::decode(FLIGHT.load(Ordering::Relaxed));
                 // The weapons and the vehicle menu are chosen with the mouse, not flown with.
                 let choosing = plan.pad_buttons & (PAD_LB | PAD_LEFT) != 0;
+                let mouse_flies = set.mouse != plan.fly_mouse && !choosing;
+                MOUSE_FLIES.store(mouse_flies, Ordering::Relaxed);
                 let want = fly::Want {
                     roll: keys.x,
                     nose: keys.y,
@@ -4304,12 +4482,13 @@ pub(crate) mod runtime {
                     },
                     up: plan.right_trigger,
                     down: plan.left_trigger,
-                    mouse: (set.mouse != plan.fly_mouse && !choosing).then(|| take_mouse().map(|v| v as f32)),
+                    mouse: mouse_flies.then(|| take_mouse().map(|v| v as f32)),
                     busy: !is_kbm_active() || choosing || plan.pad_buttons & (PAD_UP | PAD_DOWN | PAD_RIGHT) != 0,
                 };
                 t.pilot.step(&set, &want, Some(&pose), frame_dt(&FLOWN_AT))
             }
             None => {
+                MOUSE_FLIES.store(false, Ordering::Relaxed);
                 t.pilot.away();
                 keys
             }
@@ -4325,6 +4504,67 @@ pub(crate) mod runtime {
         PLAYING.store(in_gameplay, Ordering::Release);
         // A menu that is worked with keys leaves the cursor hidden.
         update_mouse_capture(in_gameplay || own_menu || ctx != PlayContext::Menu && theirs == Some(Menu::Keys));
+    }
+
+    /// Looks at what the game made of the buttons since the last tick, on foot (`foot`: what it asks for now).
+    /// Returns the actions to press besides those of the `plan`.
+    unsafe fn watch_foot(base: usize, watch: &mut SchemeWatch, foot: Option<PromptState>, plan: &TickPlan) -> u64 {
+        let saw = GAME_SAW.swap(0, Ordering::Relaxed);
+        let stick = STICK_MOVED.load(Ordering::Relaxed);
+        let Some(prompts) = foot.filter(|_| ACTION_IDS_READY.load(Ordering::Acquire)) else {
+            for state in &WATCHED {
+                state.store(0, Ordering::Relaxed);
+            }
+            *watch = SchemeWatch {
+                answers: watch.answers,
+                knows: watch.knows,
+                ..SchemeWatch::new()
+            };
+            free_move::moves(false, false, false, 0);
+            return 0;
+        };
+        let ids = &*ACTION_IDS.0.get();
+        // What a script has turned off for this frame, of the first two: jumping and sprinting.
+        let mut off = 0;
+        for (i, a) in SchemeWatch::ACTIONS.into_iter().enumerate() {
+            let state = ids[a as usize].and_then(|id| active_action_state(base, id));
+            WATCHED[i].store(state.map_or(0, |p| p as usize), Ordering::Relaxed);
+            if state.is_some_and(|p| p.add(0x46).read() & 1 != 0) {
+                off |= 1 << i;
+            }
+        }
+        let (read, on) = (saw & 0xF, saw >> ON);
+        let pad = prompts.buttons();
+        let phone = prompts.phone();
+        let written = if phone { 0 } else { WRITTEN.load(Ordering::Relaxed) };
+        let moving = stick || plan.stick_x != 0.0 || plan.stick_y.is_some_and(|y| y != 0.0);
+        let sprint = plan.actions & SemAction::Sprint.bit() != 0 || on & 2 != 0;
+        free_move::moves(true, sprint, moving, off);
+
+        let mut found = false;
+        if let Some(classic) = watch.look(written, on) {
+            if CLASSIC.swap(classic, Ordering::Relaxed) != classic {
+                found = true;
+                NEW_SCHEME.store(true, Ordering::Relaxed);
+                viper::log!(
+                    "kbm            the game's Control Scheme is {}",
+                    if classic { "Classic" } else { "Default" }
+                );
+            }
+        }
+        let jumps = !phone && plan.pad_buttons & pad.jump != 0 || on & 1 != 0;
+        if jumps && !watch.jumping {
+            free_move::jumps();
+        }
+        watch.jumping = jumps;
+        // The game jumps with a button that we know nothing of: then without one. Not while aiming, when the
+        // button is for something else, and not when the right one has just been found and is next.
+        let asks = !phone && !plan.left_trigger && plan.pad_buttons & pad.jump != 0;
+        if asks && !found && off & 1 == 0 && watch.is_ignored(pad.jump, read, on) {
+            SemAction::Jump.bit()
+        } else {
+            0
+        }
     }
 
     /// Whether another mod's menu may be using the mouse: its raw input isn't taken away then.
@@ -4365,7 +4605,13 @@ pub(crate) mod runtime {
             Some(bit) if DEVICE_OWNER.load(Ordering::Relaxed) == device as usize => {
                 let slot = bit.trailing_zeros() as usize;
                 let real = admit(slot, raw_pressed != 0, false, stale, "button").passes();
-                u32::from(real || !stale && TICK_PAD_BUTTONS.load(Ordering::Acquire) & bit != 0)
+                let down = real || !stale && TICK_PAD_BUTTONS.load(Ordering::Acquire) & bit != 0;
+                if down {
+                    WRITTEN.fetch_or(bit, Ordering::Relaxed);
+                } else {
+                    WRITTEN.fetch_and(!bit, Ordering::Relaxed);
+                }
+                u32::from(down)
             }
             _ => raw_pressed,
         };
@@ -4406,6 +4652,7 @@ pub(crate) mod runtime {
         let (nx, ny) = if DEVICE_OWNER.load(Ordering::Relaxed) == device as usize {
             let used = fabs(x) > STICK_USED || fabs(y) > STICK_USED;
             let share = admit_value(LEFT_STICK, 1.0, used, false, "left stick");
+            STICK_MOVED.store(used && share != 0.0, Ordering::Relaxed);
             // The title inverts stick Y before calling WRITE_LEFT_STICK (forward = -1.0).
             (further(x * share, mf(&TICK_STICK_X)), further(y * share, -mf(&TICK_STICK_Y)))
         } else {
@@ -4426,7 +4673,13 @@ pub(crate) mod runtime {
         }
         let playing = PLAYING.load(Ordering::Acquire);
         let dt = frame_dt(&LOOKED_AT).clamp(0.002, 0.1);
-        let [dx, dy] = take_mouse();
+        let live = playing && WRITES_SINCE_TICK.load(Ordering::Relaxed) < STALE_WRITES;
+        // What came after the tick waits for the next one if it is for an aircraft's stick.
+        let [dx, dy] = if live && MOUSE_FLIES.load(Ordering::Relaxed) {
+            [0, 0]
+        } else {
+            take_mouse()
+        };
         // A launcher may turn the camera with the mouse too.
         const COPY_MS: u64 = 250;
         let now = viper::__private::rt::sys::now_ms();
@@ -4434,7 +4687,6 @@ pub(crate) mod runtime {
         let used = fabs(x) > STICK_USED || fabs(y) > STICK_USED;
         let share = admit_value(RIGHT_STICK, 1.0, used, mouse, "right stick");
         let (x, y) = (x * share, y * share);
-        let live = playing && WRITES_SINCE_TICK.load(Ordering::Relaxed) < STALE_WRITES;
         // Mouse movement arrives in bursts, while the stick is a held speed: written as-is it would
         // move on frames with input and stop on the rest (steppy). Ease towards the target so the
         // camera glides, and keep easing to zero on frames with no new movement.
@@ -4512,6 +4764,10 @@ pub(crate) mod runtime {
         let original = native(count, rows, index);
         if index != 0 || count == 0 || original.is_null() || state.is_null() {
             return original;
+        }
+        if let Some(i) = WATCHED.iter().position(|w| w.load(Ordering::Relaxed) == state as usize) {
+            let pressed = f32::from_bits(original.read_unaligned()[1]) >= 0.5;
+            GAME_SAW.fetch_or(1 << i | u32::from(pressed) << (ON + i as u32), Ordering::Relaxed);
         }
 
         let cur_mask = CUR_MASK.load(Ordering::Acquire);
@@ -5053,6 +5309,7 @@ mod tests {
         pickup_weapon: false,
         pickup_body: false,
         phone_up: false,
+        classic: false,
     };
 
     /// The phone up with no prompt on screen (its passcode screen).
@@ -5061,6 +5318,7 @@ mod tests {
         pickup_weapon: false,
         pickup_body: false,
         phone_up: true,
+        classic: false,
     };
 
     #[test]
@@ -6093,6 +6351,7 @@ mod tests {
     /// An action this build of the game doesn't have still works through its button.
     #[test]
     fn missing_actions_use_their_button() {
+        let stand_in = |actions, ctx| stand_in(actions, ctx, &Buttons::DEFAULT);
         assert_eq!(stand_in(SemAction::Sprint.bit(), foot(false)), PAD_LS);
         assert_eq!(stand_in(SemAction::MeleeBlock.bit(), foot(false)), 0);
         assert_eq!(
@@ -6142,6 +6401,205 @@ mod tests {
         assert_ne!(evaluate_with(&b, foot(false), body, up).pad_buttons & PAD_UP, 0);
     }
 
+    const CLASSIC: PromptState = PromptState {
+        phone_open: false,
+        pickup_weapon: false,
+        pickup_body: false,
+        phone_up: false,
+        classic: true,
+    };
+
+    #[test]
+    fn keys_do_the_same_on_the_classic_scheme() {
+        let b = crate::menu_ui::gta_v();
+        let go = |ctx, prompts, keys: &[Bind]| evaluate_with(&b, ctx, prompts, InputState::from_binds(keys));
+        let sent = |p: &TickPlan| (p.pad_buttons, p.tap, p.hold);
+        let (gun, fists) = (foot(true), foot(false));
+        for (key, ctx, default, classic) in [
+            (b.jump, gun, (PAD_A, 0, 0), (PAD_X, 0, 0)),
+            (b.jump, fists, (PAD_A, 0, 0), (PAD_X, 0, 0)),
+            (b.crouch, gun, (PAD_B, 0, 0), (PAD_LS, 0, 0)),
+            (b.reload, gun, (PAD_X, 0, 0), (PAD_B, 0, 0)),
+            (b.shoot, fists, (PAD_X, 0, 0), (PAD_B, 0, 0)),
+            (b.veh_headlights, DRIVING, (0, PAD_B, 0), (0, PAD_X, 0)),
+            (b.veh_duck, DRIVING, (0, 0, PAD_B), (0, 0, PAD_X)),
+            (b.veh_melee, DRIVING, (PAD_X, 0, 0), (PAD_B, 0, 0)),
+        ] {
+            assert_eq!(sent(&go(ctx, PromptState::default(), &[key])), default, "{key:?}");
+            assert_eq!(sent(&go(ctx, CLASSIC, &[key])), classic, "{key:?}");
+        }
+        // Everything else is the same on both, turned around, and the phone, the menus and aircraft keep theirs.
+        const FOUR: u32 = PAD_A | PAD_B | PAD_X | PAD_LS;
+        let turned = |pads: u32, foot: bool| {
+            let to = |from: u32, to: u32| if pads & from != 0 { to } else { 0 };
+            match foot {
+                true => pads & !FOUR | to(PAD_A, PAD_X) | to(PAD_X, PAD_B) | to(PAD_B, PAD_LS),
+                false => pads & !(PAD_X | PAD_B) | to(PAD_X, PAD_B) | to(PAD_B, PAD_X),
+            }
+        };
+        for key in b.all_binds() {
+            for (ctx, is_foot) in [(gun, true), (fists, true), (DRIVING, false)] {
+                for with in [Bind::None, b.aim, b.veh_aim, b.move_forward] {
+                    let (x, y) = (go(ctx, PromptState::default(), &[key, with]), go(ctx, CLASSIC, &[key, with]));
+                    let enter = if is_foot && key == b.phone_accept { PAD_A } else { 0 };
+                    assert_eq!(y.pad_buttons, turned(x.pad_buttons, is_foot) | enter, "{key:?} {with:?} {ctx:?}");
+                    let taps = |p: &TickPlan| {
+                        if is_foot {
+                            (p.tap, p.hold)
+                        } else {
+                            (turned(p.tap, false), turned(p.hold, false))
+                        }
+                    };
+                    assert_eq!((y.tap, y.hold), taps(&x), "{key:?} {with:?} {ctx:?}");
+                    assert_eq!(
+                        (x.left_trigger, x.right_trigger, x.combo),
+                        (y.left_trigger, y.right_trigger, y.combo)
+                    );
+                }
+            }
+        }
+        // Both sticks in would be something else.
+        let both = go(fists, CLASSIC, &[b.crouch, b.look_behind]);
+        assert_eq!(both.pad_buttons, PAD_RS);
+        let moved = [
+            b.jump,
+            b.crouch,
+            b.reload,
+            b.shoot,
+            b.melee_attack,
+            b.veh_headlights,
+            b.veh_duck,
+            b.veh_melee,
+            b.phone_accept,
+        ];
+        for key in b.all_binds() {
+            for ctx in [gun, fists, DRIVING, flying(PLANE), flying(HELICOPTER), PlayContext::Menu] {
+                let same = |x, y| assert_eq!(go(ctx, x, &[key]), go(ctx, y, &[key]), "{key:?} in {ctx:?}");
+                for phone in [PHONE, PHONE_NO_PROMPT] {
+                    same(phone, PromptState { classic: true, ..phone });
+                }
+                if !moved.contains(&key) || ctx == PlayContext::Menu || ctx.flies() {
+                    same(PromptState::default(), CLASSIC);
+                }
+            }
+        }
+        // The parachute opens with the button that jumps on the other scheme.
+        let opens = |prompts| go(fists, prompts, &[b.jump]).actions & SemAction::ParachuteDeploy.bit() != 0;
+        assert!(opens(CLASSIC) && !opens(PromptState::default()));
+        // For what isn't active.
+        let classic = |a: SemAction| stand_in(a.bit(), foot(true), &Buttons::CLASSIC);
+        assert_eq!(classic(SemAction::Sprint), PAD_A);
+        assert_eq!(classic(SemAction::MeleeAttack), PAD_B);
+        assert_eq!(classic(SemAction::QuickSwapWeapon), PAD_RB);
+    }
+
+    #[test]
+    fn a_key_held_into_a_car_keeps_its_button_on_the_classic_scheme() {
+        let b = crate::menu_ui::gta_v();
+        let mut keys: KeySet = [0; 4];
+        for &vk in b.jump.vks() {
+            crate::input::put(&mut keys, vk, true);
+        }
+        let mut p = Player::new();
+        let mut go = |ctx, keys, now| p.tick(&b, ctx, CLASSIC, keys, 0, None, false, now).pad_buttons;
+        assert_eq!(go(foot(false), [0; 4], 1000), 0);
+        assert_eq!(go(foot(false), keys, 1016) & (PAD_A | PAD_X), PAD_X);
+        assert_eq!(go(DRIVING, keys, 1032) & PAD_A, 0, "no handbrake from a jump");
+    }
+
+    #[test]
+    fn prompts_name_the_right_keys_on_the_classic_scheme() {
+        let b = crate::menu_ui::gta_v();
+        let on = |prompts, src| bind_for_pad(&b, foot(true), prompts, src);
+        assert_eq!(on(CLASSIC, PadSource::X), Some(b.jump));
+        assert_eq!(on(CLASSIC, PadSource::A), Some(b.phone_accept));
+        assert_eq!(on(CLASSIC, PadSource::B), Some(b.reload));
+        assert!(bind_contradicts(&b, foot(true), CLASSIC, b.sprint, PadSource::LS));
+        assert!(!bind_contradicts(&b, foot(true), PromptState::default(), b.sprint, PadSource::LS));
+        assert_eq!(PromptState::decode(CLASSIC.encode()), CLASSIC);
+    }
+
+    #[test]
+    fn the_scheme_is_told_by_what_the_game_does() {
+        const JUMP: u32 = 1;
+        const SPRINT: u32 = 2;
+        const DUCK: u32 = 4;
+        const MELEE: u32 = 8;
+        let after = |ticks: &[(u32, u32)]| {
+            let mut w = SchemeWatch::new();
+            ticks.iter().map(|&(pads, on)| w.look(pads, on)).last().unwrap()
+        };
+        for (button, on, is) in [
+            (PAD_A, JUMP, Some(false)),
+            (PAD_A, SPRINT, Some(true)),
+            (PAD_LS, SPRINT, Some(false)),
+            (PAD_LS, DUCK, Some(true)),
+            (PAD_B, DUCK, Some(false)),
+            (PAD_B, MELEE, Some(true)),
+            (PAD_X, MELEE, Some(false)),
+            (PAD_X, JUMP, Some(true)),
+            // Neither has it like that, or both.
+            (PAD_A, 0, None),
+            (PAD_A, DUCK, None),
+            (PAD_A, JUMP | SPRINT, None),
+            (PAD_X, SPRINT, None),
+            (PAD_Y, JUMP, None),
+            (0, JUMP, None),
+        ] {
+            assert_eq!(after(&[(button, on); 3]), is, "{button:#x} {on}");
+            // Other buttons and the D-pad don't matter, another of the four does, and so do both sticks.
+            assert_eq!(after(&[(button | PAD_RB | PAD_UP, on); 3]), is);
+            assert_eq!(after(&[(button | PAD_A | PAD_B | PAD_X, on); 3]), None);
+            assert_eq!(after(&[(button | PAD_RS, on); 3]), None);
+            // Not at once: the game may still be at the button before.
+            assert_eq!(after(&[(button, on); 2]), None);
+            assert_eq!(
+                after(&[(PAD_LS, SPRINT), (PAD_LS, SPRINT), (button, on)]).filter(|_| button != PAD_LS),
+                None
+            );
+        }
+        // A quick change from sprinting to jumping: the game is late by up to two ticks.
+        let late = [
+            (PAD_LS, SPRINT),
+            (PAD_LS, SPRINT),
+            (PAD_LS, SPRINT),
+            (PAD_A, SPRINT),
+            (PAD_A, SPRINT),
+        ];
+        assert_eq!(after(&late), None);
+        assert_eq!(after(&[late.as_slice(), &[(PAD_A, JUMP)]].concat()), Some(false));
+    }
+
+    #[test]
+    fn a_jump_that_the_game_ignores() {
+        const DUCK: u32 = 4;
+        let ticks = |w: &mut SchemeWatch, ticks: &[(u32, u32)]| {
+            for &(pads, on) in ticks {
+                w.look(pads, on);
+            }
+            w.is_ignored(PAD_A, 1, ticks[ticks.len() - 1].1)
+        };
+        let mut w = SchemeWatch::new();
+        assert!(!ticks(&mut w, &[(PAD_A, 0); 9]), "it can't be told what it does with buttons");
+        assert!(
+            !ticks(&mut w, &[(0, DUCK), (PAD_A, 0), (PAD_A, 0), (PAD_A, 0)]),
+            "that was no button"
+        );
+        assert!(!ticks(&mut w, &[(PAD_B, DUCK)]), "not our button");
+        assert!(!ticks(&mut w, &[(PAD_A, 0); 2]), "it may not have seen it yet");
+        assert!(ticks(&mut w, &[(PAD_A, 0)]) && ticks(&mut w, &[(PAD_A, 0)]));
+        assert!(!w.is_ignored(PAD_A, 0, 0), "it didn't look");
+        assert!(!w.is_ignored(PAD_X, 1, 0), "not our button");
+        assert!(!ticks(&mut w, &[(PAD_A, 1)]), "it jumps");
+        assert!(
+            !ticks(&mut w, &[(PAD_B, DUCK), (PAD_A, 0), (PAD_A, 0), (PAD_A, 0)]),
+            "it has jumped with a button"
+        );
+        // What the button is for does something else.
+        let mut w = SchemeWatch::new();
+        assert!(ticks(&mut w, &[(PAD_A, DUCK); 3]));
+    }
+
     #[test]
     fn prompt_state_tracks_watched_actions_and_roundtrips() {
         let mut s = PromptState::default();
@@ -6157,6 +6615,7 @@ mod tests {
                 pickup_weapon: true,
                 pickup_body: true,
                 phone_up: false,
+                classic: false,
             }
         );
         assert_eq!(PromptState::decode(s.encode()), s);

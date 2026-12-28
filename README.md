@@ -11,6 +11,7 @@
   &nbsp;&middot;&nbsp; <a href="#install">How to install</a>
   &nbsp;&middot;&nbsp; <a href="#the-keys">All the keys</a>
   &nbsp;&middot;&nbsp; <a href="#flying">Flying</a>
+  &nbsp;&middot;&nbsp; <a href="#cant-sprint-or-jump">Can't sprint or jump?</a>
   &nbsp;&middot;&nbsp; <a href="CHANGELOG.md">Changelog</a>
 </p>
 
@@ -28,7 +29,7 @@
   <a href="pictures/5-mouse.png"><img src="pictures/small/5-mouse.jpg" alt="Mouse: sensitivity, smoothing and more, with sliders" width="49%"></a>
 </p>
 <p align="center">
-  <a href="pictures/6-settings.png"><img src="pictures/small/6-settings.jpg" alt="Settings: six themes, and any key or combo to open the menu" width="49%"></a>
+  <a href="pictures/6-settings.png"><img src="pictures/small/6-settings.jpg" alt="Settings: six themes, any key or combo to open the menu, and a switch to sprint and jump anywhere" width="49%"></a>
   <a href="pictures/7-other-mods.png"><img src="pictures/small/7-other-mods.jpg" alt="Other mods: a dot means another mod uses that key too" width="49%"></a>
 </p>
 <p align="center"><sub>Click a picture to see it in 4K.</sub></p>
@@ -62,9 +63,8 @@
            `-- vi_keys.toml
    ```
 
-7. **Start the game and load story mode.** In the game's settings, use borderless or windowed, and leave
-   **Control Scheme** on **Default**: the mod presses the buttons of that scheme, so on Classic or Left-Handed some keys
-   would do the wrong thing.
+7. **Start the game and load story mode.** In the game's settings, use borderless or windowed. **Control Scheme** can be
+   **Default** or **Classic**. Left-Handed isn't supported: some keys would do the wrong thing.
 8. **Press Ctrl + K.** The menu opens, and you're done.
 
 There is nothing else to download: the VIper loader that the mod needs is in the zip. The other files in it (this README,
@@ -100,6 +100,27 @@ saved. The menu can open with one key or a combination. If you forget it, delete
 
 Ctrl is also crouch, so on foot your character ducks when you press Ctrl + K. If that bothers you, pick a key like Insert.
 
+## Can't sprint or jump?
+
+In safehouses, hotels, shops and some other spots the game itself makes you walk and won't let you jump, with a keyboard
+and with a controller. VI Keys lifts that, so you can run, jump and climb there too. It is on from the start. The
+switches are in the menu under **Settings > Sprint and jump**:
+
+- **Sprint and jump anywhere** (on): turn it off to leave those places as the game wants them. If it was off when the game
+  started, restart the game after you turn it on.
+- **In slow missions too** (off): a mission can slow you down on purpose. Turn this on to run there as well, and off again
+  if a mission gets stuck.
+
+Nothing else about those places changes: where the game doesn't want weapons, there still are none.
+
+Still can't?
+
+- It only works on game build 1.0.2.1. On another build it leaves the game alone, and the log says so.
+- If the wrong keys sprint or jump, set **Control Scheme** to **Default** in the game's settings. Classic works too: VI Keys
+  finds out which one you have when you press Space or Ctrl on foot, and remembers it.
+- Look for `free move` in `viper\viper.log` (with other VIper mods: `viper\mods\vi-keys.log`). Those lines say what the
+  game does where you are. Send that file if they don't help you.
+
 ## With other mods
 
 VI Keys is made to run next to other mods:
@@ -110,6 +131,8 @@ VI Keys is made to run next to other mods:
   there and your character stands still. When it closes, you have your keys back.
 - **ViceHook mods** (ViceMenu, and Kerosene or Lua mods that run on ViceHook): their menu gets the mouse and its own keys.
   You keep the rest, so you can walk or drive while it is open.
+- **Mods for sprinting indoors** (SprintJumpMantle, or Sprint Indoors in Safehouses) can stay. VI Keys leaves alone what
+  they already changed in the game.
 - **Hotkeys:** a dot on a key means that another mod uses it. Click the key to see which mod, and with Ctrl, Shift or Alt or
   without. If VI Keys uses it too: a VIper mod gets the key and the game doesn't; with a VISE or ViceHook mod both work at
   once. You can move ours to another key.
@@ -240,9 +263,10 @@ the first button held longer: add this to the end of `vi_keys.toml` (500 is the 
 3. Click R: it says Reload. Press Q: it says Take cover.
 4. Put Jump on J, close the menu and press J. Then use Undo.
 5. Close with the Close button: your character doesn't shoot or punch.
-6. Restart the game: changed keys are still there.
+6. In a safehouse or a hotel, hold Shift and W: you run. Press Space: you jump.
+7. Restart the game: changed keys are still there.
 
-If something fails, the lines with `keys menu`, `keys window` and `kbm` in `viper\viper.log` say why. No menu at all:
+If something fails, the lines with `keys menu`, `keys window`, `kbm` and `free move` in `viper\viper.log` say why. No menu at all:
 look in `viper\logs`. With more than one VIper mod, that log is `viper\mods\vi-keys.log` instead.
 
 Then play: take cover (Q), talk or open a door (E), change the camera (V), get in a car (F), headlights (H), radio (hold
@@ -284,6 +308,12 @@ Source: https://github.com/viper-community/viper/tree/4e6f1473ef2384a24f3f5149c8
 Changed in December 2026 from [Keyboard and Mouse Settings](https://github.com/viper-mods/mod-controls) 0.1.3 by
 viper-mods (@Draythianna), itself a fork of VIper's `kbm` mod. What changed: GTA V keys built in, the in-game menu
 (`src/menu_ui.rs`, `src/board.rs`, `screen/`), live key and mouse changes, and a new name so store updates don't replace it.
+
+Sprinting and jumping indoors (`src/free_move.rs`) is written anew, but others found out where the game blocks it:
+[SprintJumpMantle](https://github.com/timmyty/pegassi-towers-free-movement) 1.1.3 by timmyty (MIT) and
+[Safehouses](https://github.com/viper-mods/mod-safehouses) 0.3.1 by viper-mods (GPL-3.0-or-later). Where the game keeps
+whether a mission is running is from [VISE](https://github.com/letilav0/VISE) by letilav0 (MIT). The MIT notices are in
+`THIRD-PARTY.txt`.
 
 The menu uses the Barlow Semi Condensed font (SIL Open Font License, `OFL.txt`).
 

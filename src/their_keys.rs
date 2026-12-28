@@ -418,18 +418,14 @@ mod look {
 
     /// The folder that a loaded plugin is in.
     fn folder_of(module: &str) -> Option<String> {
-        // SAFETY: only reads the export tables of loaded modules.
-        let find = |name: &str| unsafe { host::resolve_proc("kernel32.dll", name).or_else(|| host::resolve_proc("kernelbase.dll", name)) };
-        let name: Vec<u16> = module.encode_utf16().chain([0]).collect();
+        let module = crate::others::module(module)?;
         let mut path = [0u16; 1024];
-        // SAFETY: both as Windows documents them; the name ends with a 0, the path has the size given.
+        // SAFETY: as Windows documents it; the path has the size given.
         let len = unsafe {
-            let handle: unsafe extern "system" fn(*const u16) -> usize = core::mem::transmute(find("GetModuleHandleW")?);
-            let file: unsafe extern "system" fn(usize, *mut u16, u32) -> u32 = core::mem::transmute(find("GetModuleFileNameW")?);
-            match handle(name.as_ptr()) {
-                0 => return None,
-                module => file(module, path.as_mut_ptr(), path.len() as u32) as usize,
-            }
+            let find = |module: &str| host::resolve_proc(module, "GetModuleFileNameW");
+            let file: unsafe extern "system" fn(usize, *mut u16, u32) -> u32 =
+                core::mem::transmute(find("kernel32.dll").or_else(|| find("kernelbase.dll"))?);
+            file(module, path.as_mut_ptr(), path.len() as u32) as usize
         };
         let path = String::from_utf16_lossy(path.get(..len)?);
         path.rsplit_once('\\').map(|(folder, _)| folder.into())

@@ -37,6 +37,9 @@
 //! * `fly_mouse_speed`: `"Slow"`, `"Normal"` (default) or `"Fast"`; `fly_mouse_invert`: `"true"` to climb by pushing the mouse forward.
 //! * `fly_swap_nose`: `"true"` to swap the keys for nose up and nose down (default `"false"`).
 //! * `hold_ms`: how long a button is held for what the game wants held, default `500`.
+//! * `free_move`: `"true"` (default) or `"false"`: sprint and jump also where the game makes the player walk
+//!   (`free_move.rs`); `free_move_missions`: `"true"` to do so when a mission limits the speed, too.
+//! * `control_scheme`: `"default"` or `"classic"`, as the game's own setting was the last time: the mod finds out itself.
 //!
 //! Environment variable overrides:
 //! * `VIPER_KBM=0` disables both K&M input and prompt rewriting.
@@ -54,6 +57,7 @@ extern crate alloc;
 
 mod board;
 mod fly;
+mod free_move;
 mod icon_movie;
 mod input;
 mod kbm;
@@ -65,6 +69,7 @@ mod logo;
 mod menu_ui;
 mod others;
 mod strokes;
+mod switch;
 mod test_input;
 mod their_keys;
 mod window;
@@ -160,6 +165,16 @@ fn register(m: &mut Mod) {
         flight.speed = i;
     }
     kbm::apply_flight(&flight);
+    let mut moves = free_move::FreeMove::default();
+    for s in &free_move::SWITCHES {
+        if let Some(v) = m.setting(s.key) {
+            *(s.of)(&mut moves) = is_enabled_str(v);
+        }
+    }
+    kbm::set_classic(
+        m.setting("control_scheme")
+            .is_some_and(|v| v.trim().eq_ignore_ascii_case("classic")),
+    );
 
     let screen = !m.setting("keyboard_screen").is_some_and(is_disabled_str);
     let theme = board::theme_named(m.setting("theme").unwrap_or_default());
@@ -170,12 +185,24 @@ fn register(m: &mut Mod) {
     );
     let menu_text: alloc::string::String = m.key_setting("menu").unwrap_or(menu_ui::MENU_KEY_TEXT).into();
     let in_game = m.setting("menu_window").is_some_and(is_disabled_str);
-    let status = install(m, bindings, trace, mouse, prompts_enabled);
+    let status = install(m, bindings, trace, mouse, prompts_enabled, &moves);
     if let menu_ui::Status::Working = status {
         m.on_start(|g| {
             let mut listener = key_check::Listener::default();
+            #[cfg(all(target_os = "windows", target_arch = "x86_64"))]
+            let mut keeper = free_move::Keeper::default();
             g.every(25, move |g| {
                 kbm::check_keys(g, &mut listener);
+                #[cfg(all(target_os = "windows", target_arch = "x86_64"))]
+                if free_move::is_ready() {
+                    keeper.look(g);
+                }
+                if let Some(classic) = kbm::new_scheme() {
+                    let s = g.settings();
+                    if s.set("control_scheme", if classic { "classic" } else { "default" }).is_err() || s.save().is_err() {
+                        viper::log!("kbm            couldn't save the Control Scheme");
+                    }
+                }
                 Ok(viper::Flow::Continue)
             });
             #[cfg(windows)]
@@ -195,6 +222,7 @@ fn register(m: &mut Mod) {
         binds: bindings,
         mouse,
         flight,
+        moves,
         status,
         theme,
         strokes,
@@ -229,7 +257,14 @@ fn register(m: &mut Mod) {
     m.named_menu(window::INGAME, viper::Binding::unbound(), menu);
 }
 
-fn install(m: &Mod, bindings: kbm::KeyBindings, trace: bool, mouse: kbm::MouseConfig, prompts_enabled: bool) -> menu_ui::Status {
+fn install(
+    m: &Mod,
+    bindings: kbm::KeyBindings,
+    trace: bool,
+    mouse: kbm::MouseConfig,
+    prompts_enabled: bool,
+    moves: &free_move::FreeMove,
+) -> menu_ui::Status {
     let base = viper::hooks::game_base();
     let size = viper::hooks::game_size();
     if base == 0 || size == 0 {
@@ -258,5 +293,12 @@ fn install(m: &Mod, bindings: kbm::KeyBindings, trace: bool, mouse: kbm::MouseCo
     } else {
         viper::log!("kbm prompts    disabled");
     }
+    // SAFETY: as above. This runs before there is anybody in the game.
+    #[cfg(all(target_os = "windows", target_arch = "x86_64"))]
+    unsafe {
+        free_move::install(base, size, moves);
+    }
+    #[cfg(not(all(target_os = "windows", target_arch = "x86_64")))]
+    let _ = moves;
     menu_ui::Status::Working
 }

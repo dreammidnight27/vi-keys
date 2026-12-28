@@ -21,14 +21,29 @@ use alloc::string::String;
 use crate::kbm::{bind_contradicts, bind_for_pad, Bind, KeyBindings, Layout, PadSource, PlayContext, PromptState};
 use crate::keycap_art::KeycapId;
 
+/// The key on foot for one of the four buttons that the game's Control Scheme setting moves around.
+fn on_foot(b: &KeyBindings, prompts: PromptState, src: PadSource) -> Option<&'static str> {
+    let key = match (prompts.classic && !prompts.phone(), src) {
+        (false, PadSource::A) | (true, PadSource::X) => b.jump,
+        (false, PadSource::B) | (true, PadSource::LS) => b.crouch,
+        (false, PadSource::X) | (true, PadSource::B) => b.reload,
+        (false, _) => b.sprint,
+        (true, _) => return b.phone_accept.label().or_else(|| b.menu_select.label()),
+    };
+    key.label()
+}
+
 /// The key for a controller's button while the player is in a vehicle.
-fn in_vehicle(b: &KeyBindings, ctx: PlayContext, src: PadSource) -> Option<&'static str> {
+fn in_vehicle(b: &KeyBindings, ctx: PlayContext, prompts: PromptState, src: PadSource) -> Option<&'static str> {
     let flies = ctx.flies();
+    let classic = prompts.classic && !prompts.phone();
     let key = match src {
         PadSource::A => b.veh_handbrake,
         PadSource::B if flies => b.fly_right,
-        PadSource::B => b.veh_headlights,
         PadSource::X if flies => b.fly_left,
+        PadSource::B if classic => b.veh_melee,
+        PadSource::X if classic => b.veh_headlights,
+        PadSource::B => b.veh_headlights,
         PadSource::X => b.veh_melee,
         PadSource::LB => b.veh_aim,
         PadSource::RB => b.veh_shoot,
@@ -71,7 +86,7 @@ pub fn keycap_for_xbox_button(icon_id: u32, b: &KeyBindings, ctx: PlayContext, p
         5 => match ctx {
             PlayContext::Menu => b.phone_left.label().or(Some("Left")),
             PlayContext::OnFoot { .. } => b.phone_left.label(),
-            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, PadSource::LEFT),
+            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, prompts, PadSource::LEFT),
         },
         6 => match ctx {
             PlayContext::Menu => b.phone_right.label().or(Some("Right")),
@@ -100,36 +115,36 @@ pub fn keycap_for_xbox_button(icon_id: u32, b: &KeyBindings, ctx: PlayContext, p
         // L3, the left stick click (0x619d170[10] = 16; the map's Recenter hint shows it)
         16 => match ctx {
             PlayContext::Menu => b.menu_lstick.label(),
-            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, PadSource::LS),
-            PlayContext::OnFoot { .. } => b.sprint.label(),
+            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, prompts, PadSource::LS),
+            PlayContext::OnFoot { .. } => on_foot(b, prompts, PadSource::LS),
         },
         // Right Stick (0x619d150[4..8] = [23,24,21,22], 0x619d170[18..20] = [28,27])
         21..=24 | 26..=29 => Some("Mouse"),
         // R3, the right stick click (0x619d170[13] = 25; the map's 2D View hint shows it)
         25 => match ctx {
             PlayContext::Menu => b.menu_rstick.label(),
-            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, PadSource::RS),
+            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, prompts, PadSource::RS),
             PlayContext::OnFoot { .. } => b.look_behind.label(),
         },
         // A button (0x619d170[6] = 30)
         30 => match ctx {
             PlayContext::Menu => b.menu_select.label(),
             PlayContext::OnFoot { .. } if prompts.phone() => b.phone_accept.label().or_else(|| b.menu_select.label()),
-            PlayContext::OnFoot { .. } => b.jump.label(),
-            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, PadSource::A),
+            PlayContext::OnFoot { .. } => on_foot(b, prompts, PadSource::A),
+            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, prompts, PadSource::A),
         },
         // B button (0x619d170[5] = 31)
         31 if phone_exit => b.pause.label().or_else(|| b.phone_back.label()),
         31 => match ctx {
             PlayContext::Menu => b.menu_back.label(),
-            PlayContext::OnFoot { .. } => b.crouch.label(),
-            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, PadSource::B),
+            PlayContext::OnFoot { .. } => on_foot(b, prompts, PadSource::B),
+            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, prompts, PadSource::B),
         },
         // X button (0x619d170[7] = 32)
         32 => match ctx {
             PlayContext::Menu => b.menu_x.label(),
-            PlayContext::OnFoot { .. } => b.reload.label(),
-            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, PadSource::X),
+            PlayContext::OnFoot { .. } => on_foot(b, prompts, PadSource::X),
+            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, prompts, PadSource::X),
         },
         // Y button (0x619d170[4] = 33)
         33 if pickup_body => b.interact.label(),
@@ -139,23 +154,23 @@ pub fn keycap_for_xbox_button(icon_id: u32, b: &KeyBindings, ctx: PlayContext, p
         34 if pickup_weapon => b.interact.label(),
         34 => match ctx {
             PlayContext::Menu => b.menu_tab_left.label(),
-            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, PadSource::LB),
+            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, prompts, PadSource::LB),
             PlayContext::OnFoot { .. } => b.weapon_wheel.label(),
         },
         // LT (0x619d170[9] = 35)
         35 => match ctx {
-            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, PadSource::LeftTrigger),
+            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, prompts, PadSource::LeftTrigger),
             PlayContext::Menu | PlayContext::OnFoot { .. } => b.aim.label(),
         },
         // RB (0x619d170[11] = 36)
         36 => match ctx {
             PlayContext::Menu => b.menu_tab_right.label(),
-            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, PadSource::RB),
+            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, prompts, PadSource::RB),
             PlayContext::OnFoot { .. } => b.cover.label(),
         },
         // RT (0x619d170[12] = 37)
         37 => match ctx {
-            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, PadSource::RightTrigger),
+            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, prompts, PadSource::RightTrigger),
             PlayContext::Menu | PlayContext::OnFoot { .. } => b.shoot.label(),
         },
         // View and Menu (0x619d170[15] = 38, [14] = 39). Which is which is not confirmed in the
@@ -335,9 +350,9 @@ fn label_for_single_token(token: &str, b: &KeyBindings, ctx: PlayContext, prompt
         "INPUT_PICKUP" => b.interact.label(),
         "INPUT_PICKUP_CARRIABLE" | "INPUT_PICKUP_CARRIABLE2" | "INPUT_PICKUP_CARRIABLE_FROM_PARENT" => b.phone_open.label(),
         "INPUT_ENTER" | "INPUT_PARACHUTE_DETACH" => b.enter_vehicle.label(),
-        "INPUT_CONTEXT_A" => b.jump.label(),
-        "INPUT_CONTEXT_B" => b.crouch.label(),
-        "INPUT_CONTEXT_X" => b.reload.label(),
+        "INPUT_CONTEXT_A" => on_foot(b, prompts, PadSource::A),
+        "INPUT_CONTEXT_B" => on_foot(b, prompts, PadSource::B),
+        "INPUT_CONTEXT_X" => on_foot(b, prompts, PadSource::X),
         "INPUT_CONTEXT_Y" => b.enter_vehicle.label(),
         "INPUT_CONTEXT_LT" => b.aim.label(),
         "INPUT_CONTEXT_RT" => b.shoot.label(),
@@ -426,61 +441,61 @@ fn label_for_single_token(token: &str, b: &KeyBindings, ctx: PlayContext, prompt
         "INPUT_FRONTEND_LS" if menu => b.menu_lstick.label(),
         "INPUT_FRONTEND_RS" if menu => b.menu_rstick.label(),
         "INPUT_FRONTEND_SELECT" => b.map.label(),
-        "INPUT_FRONTEND_X" | "INPUT_GAME_MENU_OPTION" => b.reload.label(),
+        "INPUT_FRONTEND_X" | "INPUT_GAME_MENU_OPTION" => on_foot(b, prompts, PadSource::X),
         "INPUT_FRONTEND_Y" | "INPUT_GAME_MENU_EXTRA_OPTION" if pickup_body => b.interact.label(),
         "INPUT_FRONTEND_Y" | "INPUT_GAME_MENU_EXTRA_OPTION" => b.enter_vehicle.label(),
         "INPUT_FRONTEND_LB" if pickup_weapon => b.interact.label(),
         "INPUT_FRONTEND_LB" => b.weapon_wheel.label(),
         "INPUT_FRONTEND_RB" => b.cover.label(),
-        "INPUT_FRONTEND_LS" => b.sprint.label(),
+        "INPUT_FRONTEND_LS" => on_foot(b, prompts, PadSource::LS),
         "INPUT_FRONTEND_RS" => b.look_behind.label(),
 
         // --- Script pad aliases & raw Xbox PAD_* tokens (context-sensitive!) ---
         "PAD_A" | "PAD_A_BUTTON" | "INPUT_SCRIPT_RDOWN" => match ctx {
             PlayContext::Menu => b.menu_select.label(),
-            PlayContext::OnFoot { .. } => b.jump.label(),
-            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, PadSource::A),
+            PlayContext::OnFoot { .. } => on_foot(b, prompts, PadSource::A),
+            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, prompts, PadSource::A),
         },
         "PAD_B" | "PAD_B_BUTTON" | "INPUT_SCRIPT_RRIGHT" if phone_exit => b.pause.label().or_else(|| b.phone_back.label()),
         "PAD_B" | "PAD_B_BUTTON" | "INPUT_SCRIPT_RRIGHT" => match ctx {
             PlayContext::Menu => b.menu_back.label(),
-            PlayContext::OnFoot { .. } => b.crouch.label(),
-            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, PadSource::B),
+            PlayContext::OnFoot { .. } => on_foot(b, prompts, PadSource::B),
+            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, prompts, PadSource::B),
         },
         "PAD_X" | "PAD_X_BUTTON" | "INPUT_SCRIPT_RLEFT" => match ctx {
             PlayContext::Menu => b.menu_x.label(),
-            PlayContext::OnFoot { .. } => b.reload.label(),
-            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, PadSource::X),
+            PlayContext::OnFoot { .. } => on_foot(b, prompts, PadSource::X),
+            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, prompts, PadSource::X),
         },
         "PAD_Y" | "PAD_Y_BUTTON" | "INPUT_SCRIPT_RUP" if pickup_body => b.interact.label(),
         "PAD_Y" | "PAD_Y_BUTTON" | "INPUT_SCRIPT_RUP" if menu => b.menu_y.label(),
         "PAD_Y" | "PAD_Y_BUTTON" | "INPUT_SCRIPT_RUP" => b.enter_vehicle.label(),
         "PAD_LB" | "PAD_L1" | "INPUT_SCRIPT_LB" if pickup_weapon => b.interact.label(),
         "PAD_LB" | "PAD_L1" | "INPUT_SCRIPT_LB" => match ctx {
-            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, PadSource::LB),
+            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, prompts, PadSource::LB),
             PlayContext::Menu => b.menu_tab_left.label(),
             PlayContext::OnFoot { .. } => b.weapon_wheel.label(),
         },
         "PAD_RB" | "PAD_R1" | "INPUT_SCRIPT_RB" => match ctx {
-            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, PadSource::RB),
+            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, prompts, PadSource::RB),
             PlayContext::Menu => b.menu_tab_right.label(),
             PlayContext::OnFoot { .. } => b.cover.label(),
         },
         "PAD_LT" | "PAD_L2" | "INPUT_SCRIPT_LT" => match ctx {
-            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, PadSource::LeftTrigger),
+            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, prompts, PadSource::LeftTrigger),
             PlayContext::Menu | PlayContext::OnFoot { .. } => b.aim.label(),
         },
         "PAD_RT" | "PAD_R2" | "INPUT_SCRIPT_RT" => match ctx {
-            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, PadSource::RightTrigger),
+            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, prompts, PadSource::RightTrigger),
             PlayContext::Menu | PlayContext::OnFoot { .. } => b.shoot.label(),
         },
         "PAD_LS" | "PAD_L3" | "PAD_LSTICK" | "INPUT_SCRIPT_LS" => match ctx {
-            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, PadSource::LS),
+            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, prompts, PadSource::LS),
             PlayContext::Menu => b.menu_lstick.label(),
-            PlayContext::OnFoot { .. } => b.sprint.label(),
+            PlayContext::OnFoot { .. } => on_foot(b, prompts, PadSource::LS),
         },
         "PAD_RS" | "PAD_R3" | "PAD_RSTICK" | "INPUT_SCRIPT_RS" => match ctx {
-            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, PadSource::RS),
+            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, prompts, PadSource::RS),
             PlayContext::Menu => b.menu_rstick.label(),
             PlayContext::OnFoot { .. } => b.look_behind.label(),
         },
@@ -495,7 +510,7 @@ fn label_for_single_token(token: &str, b: &KeyBindings, ctx: PlayContext, prompt
         "PAD_DPAD_LEFT" | "PAD_LEFT" | "INPUT_SCRIPT_PAD_LEFT" => match ctx {
             PlayContext::Menu => b.phone_left.label().or(Some("Left")),
             PlayContext::OnFoot { .. } => b.phone_left.label(),
-            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, PadSource::LEFT),
+            PlayContext::Vehicle { .. } => in_vehicle(b, ctx, prompts, PadSource::LEFT),
         },
         "PAD_DPAD_RIGHT" | "PAD_RIGHT" | "INPUT_SCRIPT_PAD_RIGHT" => match ctx {
             PlayContext::Menu => b.phone_right.label().or(Some("Right")),
@@ -1636,6 +1651,104 @@ mod tests {
         assert_eq!(keycap_for_prompt_token("INPUTHC_0xc7b5340a", &b, menu, none), Some(KeycapId::F));
         assert_eq!(keycap_for_prompt_token("INPUTHC_0x156f7119", &b, menu, none), Some(KeycapId::Q));
         assert_eq!(keycap_for_icon(32, &b, menu, none), Some(KeycapId::X));
+    }
+
+    /// With the game's Control Scheme setting on Classic, the same button is another key.
+    #[test]
+    fn prompts_on_the_classic_scheme() {
+        let b = crate::menu_ui::gta_v();
+        let foot = PlayContext::OnFoot {
+            armed: false,
+            scoped: false,
+        };
+        let classic = PromptState {
+            classic: true,
+            ..PromptState::default()
+        };
+        let kind = |vehicle_kind| PlayContext::Vehicle {
+            is_driver: true,
+            vehicle_kind,
+        };
+        let (car, plane) = (kind(0), kind(1));
+        for (icon, tokens, src, key, on_classic) in [
+            (
+                30,
+                ["PAD_A", "INPUT_SCRIPT_RDOWN", "INPUT_CONTEXT_A"],
+                PadSource::A,
+                b.jump,
+                b.phone_accept,
+            ),
+            (
+                31,
+                ["PAD_B", "INPUT_SCRIPT_RRIGHT", "INPUT_CONTEXT_B"],
+                PadSource::B,
+                b.crouch,
+                b.reload,
+            ),
+            (32, ["PAD_X", "INPUT_FRONTEND_X", "INPUT_CONTEXT_X"], PadSource::X, b.reload, b.jump),
+            (
+                16,
+                ["PAD_LS", "INPUT_SCRIPT_LS", "INPUT_FRONTEND_LS"],
+                PadSource::LS,
+                b.sprint,
+                b.crouch,
+            ),
+        ] {
+            for (prompts, key) in [(PromptState::default(), key), (classic, on_classic)] {
+                let cap = key.label().and_then(KeycapId::from_label);
+                assert!(cap.is_some());
+                assert_eq!(keycap_for_icon(icon, &b, foot, prompts), cap, "{icon}");
+                for t in tokens {
+                    assert_eq!(label_for_single_token(t, &b, foot, prompts), key.label(), "{t}");
+                }
+                assert!(crate::kbm::bind_produces(&b, foot, prompts, key, src), "{key:?} really does it");
+            }
+        }
+        // The headlights and a punch from a car change places, and aircraft, menus and the phone stay as they are.
+        for (icon, token, key, on_classic) in [
+            (31, "PAD_B", b.veh_headlights, b.veh_melee),
+            (32, "PAD_X", b.veh_melee, b.veh_headlights),
+        ] {
+            for (prompts, key) in [(PromptState::default(), key), (classic, on_classic)] {
+                assert_eq!(keycap_for_icon(icon, &b, car, prompts), key.label().and_then(KeycapId::from_label));
+                assert_eq!(label_for_single_token(token, &b, car, prompts), key.label());
+            }
+        }
+        let phone = PromptState {
+            phone_open: true,
+            ..PromptState::default()
+        };
+        for icon in 1..=41 {
+            for ctx in [foot, car, plane, PlayContext::Menu] {
+                let same = |x, y| {
+                    assert_eq!(
+                        keycap_for_icon(icon, &b, ctx, x),
+                        keycap_for_icon(icon, &b, ctx, y),
+                        "{icon} {ctx:?}"
+                    )
+                };
+                same(phone, PromptState { classic: true, ..phone });
+                if ctx.flies() || ctx == PlayContext::Menu || !matches!(icon, 16 | 30 | 31 | 32) {
+                    same(PromptState::default(), classic);
+                }
+            }
+        }
+        // What names the action and not the button says the same.
+        for t in [
+            "INPUT_JUMP",
+            "INPUT_SPRINT",
+            "INPUT_DUCK",
+            "INPUT_RELOAD",
+            "INPUT_PARACHUTE_DEPLOY",
+            "INPUT_VEH_HEADLIGHT",
+        ] {
+            for ctx in [foot, car] {
+                assert_eq!(
+                    label_for_single_token(t, &b, ctx, classic),
+                    label_for_single_token(t, &b, ctx, PromptState::default())
+                );
+            }
+        }
     }
 
     #[test]
